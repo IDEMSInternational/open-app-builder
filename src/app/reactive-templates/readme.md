@@ -144,4 +144,3 @@ Components without reactive equivalents:
 * text-area
 * tile-component
 * timer
-* youtube x

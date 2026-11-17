@@ -22,6 +22,7 @@ import { AccordionComponent } from "./accordion/accordion.component";
 import { AccordionSectionComponent } from "./accordion/accordion-section/accordion-section.component";
 import { ImageComponent } from "./image/image.component";
 import { VideoComponent } from "./video/video.component";
+import { YoutubeComponent } from "./youtube/youtube.component";
 import { PLH_REACTIVE_COMPONENT_MAP } from "../plh";
 
 export const REACTIVE_COMPONENT_MAP = {
@@ -49,5 +50,6 @@ export const REACTIVE_COMPONENT_MAP = {
   query: QueryComponent,
   update: UpdateComponent,
   video: VideoComponent,
+  youtube: YoutubeComponent,
   ...PLH_REACTIVE_COMPONENT_MAP,
 };
