@@ -34,6 +34,7 @@ form {
   justify-content: end;
   align-items: center;
   margin-bottom: -25px;
+  // stylelint-disable-next-line declaration-property-value-disallowed-list -- Enketo logo
   font-size: 18px;
 }
 .enketo-logo {

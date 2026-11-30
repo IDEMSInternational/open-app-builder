@@ -60,6 +60,7 @@ ion-button[data-variant~="card"] {
 
   ion-icon {
     width: 32px;
+    // stylelint-disable-next-line declaration-property-value-disallowed-list -- icon
     font-size: 32px;
   }
 

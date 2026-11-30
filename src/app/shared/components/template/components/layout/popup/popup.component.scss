@@ -76,6 +76,7 @@ $pop-up-padding: var(--pop-up-padding, 20px);
     align-items: center;
     justify-content: center;
     border: 1px solid var(--ion-color-primary);
+    // stylelint-disable-next-line declaration-property-value-disallowed-list -- close icon in a fixed-size button
     font-size: 24px;
     z-index: 100;
     box-shadow: var(--ion-default-box-shadow);

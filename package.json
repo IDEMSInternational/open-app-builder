@@ -26,7 +26,8 @@
     "test:unit": "ng test",
     "test:unit:ci": "ng test --no-watch --no-progress",
     "test:e2e": "yarn workspace test-e2e start",
-    "lint": "ng lint",
+    "lint": "ng lint && yarn lint:styles",
+    "lint:styles": "stylelint \"src/**/*.scss\" \"packages/components/**/*.scss\"",
     "lint:docs": "cspell \"documentation/docs/**/*.md\" --config \"cspell.config.yml\"",
     "analyse": "yarn workflow optimise_build && ng build --configuration=production --stats-json && npx webpack-bundle-analyzer www/stats.json",
     "version": "yarn workspace scripts start version",
@@ -174,7 +175,9 @@
     "karma-jasmine-html-reporter": "~2.0.0",
     "karma-json-result-reporter": "^1.0.0",
     "lint-staged": "^15.2.2",
+    "postcss-scss": "^4.0.9",
     "prettier": "^3.2.5",
+    "stylelint": "^17.16.0",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.53.0"
   },
@@ -182,8 +185,12 @@
     "@supabase/gotrue-js": "2.61.0"
   },
   "lint-staged": {
-    "*.{ts,scss,html}": [
+    "*.{ts,html}": [
       "prettier --write"
+    ],
+    "*.scss": [
+      "prettier --write",
+      "stylelint --allow-empty-input"
     ]
   },
   "browser": {
