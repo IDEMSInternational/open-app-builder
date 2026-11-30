@@ -17,6 +17,7 @@ import { ExpressionBuilderComponent } from "./expression-builder/expression-buil
 import { RadioListComponent } from "./radio-list/radio-list.component";
 import { TextBubbleComponent } from "./text-bubble/text-bubble.component";
 import { RadioButtonGridComponent } from "./radio-button-grid/radio-button-grid.component";
+import { RoundButtonComponent } from "./round-button/round-button.component";
 import { PopupComponent } from "./popup/popup.component";
 import { AccordionComponent } from "./accordion/accordion.component";
 import { AccordionSectionComponent } from "./accordion/accordion-section/accordion-section.component";
@@ -39,6 +40,7 @@ export const REACTIVE_COMPONENT_MAP = {
   nav: NavComponent,
   radio_list: RadioListComponent,
   radio_button_grid: RadioButtonGridComponent,
+  round_button: RoundButtonComponent,
   set_global: SetGlobalComponent,
   set_variable: SetVariableComponent,
   template: NestedTemplateComponent,

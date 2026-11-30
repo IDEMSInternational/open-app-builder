@@ -1,0 +1,5 @@
+// The button stylesheet sets the host width to 100%. A row fills the width without it, and in a
+// display group it takes the size the group gives it.
+:host {
+  width: auto;
+}

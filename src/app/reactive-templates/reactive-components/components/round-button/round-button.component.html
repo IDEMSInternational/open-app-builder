@@ -1,0 +1,22 @@
+<div class="wrapper" [class.home_screen_wrapper]="isHomeScreen()">
+  <ion-tab-button
+    [attr.data-variant]="variants()"
+    [class]="params.style.value()"
+    (click)="onClick($event)"
+    class="round-icon-button"
+    [disabled]="params.disabled.value()"
+    [attr.data-has-text]="params.text.value() ? true : null"
+    [attr.data-test]="name()"
+  >
+    @if (params.iconSrc.value()) {
+      @if (isIconName()) {
+        <ion-icon [name]="params.iconSrc.value()"></ion-icon>
+      } @else {
+        <ion-icon [src]="params.iconSrc.value() | translatedAsset"></ion-icon>
+      }
+    }
+    @if (params.text.value()) {
+      <div>{{ params.text.value() }}</div>
+    }
+  </ion-tab-button>
+</div>
