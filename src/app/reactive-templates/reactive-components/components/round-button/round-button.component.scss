@@ -1,5 +1,62 @@
-// The button stylesheet sets the host width to 100%. A row fills the width without it, and in a
-// display group it takes the size the group gives it.
-:host {
-  width: auto;
+@use "/src/theme/mixins";
+
+$background-primary: var(--button-background-primary, var(--gradient-primary-mid-vertical));
+$background-secondary: var(--button-background-secondary, var(--gradient-secondary-mid-vertical));
+$text-color-primary: var(--ion-color-primary-contrast);
+$text-color-secondary: var(--button-text-color-secondary, var(--ion-color-primary-contrast));
+
+ion-tab-button {
+  display: flex;
+  align-items: center;
+  width: var(--round-button-width);
+  min-height: var(--round-button-min-height);
+  padding: 0;
+  border-radius: var(--ion-border-radius-rounded);
+  background: $background-primary;
+  color: $text-color-primary;
+  box-shadow: var(--ion-default-box-shadow);
+  text-transform: none;
+  white-space: pre-line;
+
+  &::part(native) {
+    flex: 1;
+    height: 100%;
+    padding: 0;
+    border-radius: var(--ion-border-radius-rounded);
+  }
+
+  ion-icon {
+    @include mixins.flex-centered;
+    flex: auto;
+    width: 100%;
+    margin-bottom: 0;
+  }
+
+  &[data-has-text] ion-icon {
+    place-items: flex-end;
+    margin-top: 5px;
+  }
+
+  .text {
+    display: flex;
+    align-items: center;
+    margin-top: var(--tiny-margin);
+    margin-bottom: var(--small-margin);
+    font-size: var(--round-button-font-size);
+  }
+
+  &[data-variant="secondary"] {
+    background: $background-secondary;
+    color: $text-color-secondary;
+  }
+
+  &[data-variant="no_background"] {
+    background: transparent;
+    color: inherit;
+    box-shadow: none;
+
+    ion-icon {
+      height: 32px;
+    }
+  }
 }

@@ -17,11 +17,18 @@ describe("round_button component", () => {
     cy.getDataTest("round_asset_icon").should("contain.text", "Start");
   });
 
-  it("applies variants and styles", () => {
-    cy.getDataTest("round_variant").should("have.attr", "data-variant", "navigation no-background");
-    cy.getDataTest("round_variant").should("have.css", "background-color", "rgba(0, 0, 0, 0)");
-    cy.getDataTest("round_style").should("have.class", "orange");
-    cy.getDataTest("round_home_screen").parent().should("have.class", "home_screen_wrapper");
+  it("applies the primary, secondary and no_background variants", () => {
+    cy.getDataTest("round_icon").should("have.attr", "data-variant", "primary");
+    cy.getDataTest("round_secondary").should("have.attr", "data-variant", "secondary");
+    cy.getDataTest("round_icon").then(($primary) => {
+      cy.getDataTest("round_secondary")
+        .should("have.css", "background-image")
+        .and("not.eq", $primary.css("background-image"));
+    });
+    cy.getDataTest("round_no_background")
+      .should("have.css", "background-color", "rgba(0, 0, 0, 0)")
+      .and("have.css", "background-image", "none")
+      .and("have.css", "box-shadow", "none");
   });
 
   it("doesn't trigger its click action when disabled", () => {

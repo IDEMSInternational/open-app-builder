@@ -75,41 +75,35 @@ describe("RoundButtonComponent", () => {
     }).compileComponents();
   });
 
-  it("shows an ion-icon by name, with the default information style", async () => {
-    await render({ icon_src: "arrow-back" });
+  it("shows an ion-icon by name, in the primary variant", async () => {
+    await render({ icon_asset: "arrow-back" });
 
     expect(REACTIVE_COMPONENT_MAP.round_button).toBe(RoundButtonComponent);
     expect(icon().name).toBe("arrow-back");
-    expect(button().classList).toContain("round-icon-button");
-    expect(button().classList).toContain("information");
+    expect(button().getAttribute("data-variant")).toBe("primary");
     expect(button().getAttribute("data-test")).toBe("round");
     expect(button().hasAttribute("data-has-text")).toBeFalse();
   });
 
   it("shows an icon asset for its theme and language, and text below it", async () => {
-    await render({ icon_src: "images/icon.svg", text: "Start" });
+    await render({ icon_asset: "images/icon.svg", text: "Start" });
 
     expect(icon().src).toBe("assets/images/icon.svg");
     expect(button().textContent.trim()).toBe("Start");
     expect(button().hasAttribute("data-has-text")).toBeTrue();
   });
 
-  it("keeps the known variants, separated by commas or spaces", async () => {
-    await render({ variant: "navigation, no-background unknown" });
+  it("accepts the secondary and no_background variants only", async () => {
+    await render({ variant: "secondary" });
+    expect(button().getAttribute("data-variant")).toBe("secondary");
 
-    expect(button().getAttribute("data-variant")).toBe("navigation no-background");
-  });
+    await render({ variant: "no_background" });
+    expect(button().getAttribute("data-variant")).toBe("no_background");
 
-  it("uses the home screen layout for a home_screen style or variant", async () => {
-    await render({ style: "home_screen yellow" });
-    const wrapper = fixture.nativeElement.querySelector(".wrapper");
-    expect(wrapper.classList).toContain("home_screen_wrapper");
-    expect(button().classList).toContain("yellow");
-
-    await render({ variant: "home_screen" });
-    expect(fixture.nativeElement.querySelector(".wrapper").classList).toContain(
-      "home_screen_wrapper"
-    );
+    spyOn(console, "warn");
+    await render({ variant: "navigation" });
+    expect(button().getAttribute("data-variant")).toBe("primary");
+    expect(console.warn).toHaveBeenCalled();
   });
 
   it("triggers its click actions without passing the click to a parent", async () => {
