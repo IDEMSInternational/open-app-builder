@@ -2,8 +2,8 @@
 @if (value() && condition()) {
   <div class="tmpl-video-container margin-t-large" [attr.data-test]="name()">
     <video [src]="value() | translatedAsset" controls>
-      @if (params.subtitlesSrc.value()) {
-        <track [src]="params.subtitlesSrc.value() | translatedAsset" default label="Subtitles" />
+      @if (params.subtitlesAsset.value()) {
+        <track [src]="params.subtitlesAsset.value() | translatedAsset" default label="Subtitles" />
       }
     </video>
   </div>

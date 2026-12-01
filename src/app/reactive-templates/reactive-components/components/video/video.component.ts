@@ -5,7 +5,7 @@ import { ROW_PARAMETERS, RowBaseComponent } from "../../row-base.component";
 
 const parameters = () =>
   defineParameters({
-    subtitlesSrc: new Parameter("subtitles_src", ""),
+    subtitlesAsset: new Parameter("subtitles_asset", ""),
   });
 
 @Component({

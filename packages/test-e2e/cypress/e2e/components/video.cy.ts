@@ -14,7 +14,7 @@ describe("video component", () => {
     cy.getDataTest("video_basic").find("video").invoke("outerWidth").should("eq", 600);
   });
 
-  it("adds subtitles from subtitles_src", () => {
+  it("adds subtitles from subtitles_asset", () => {
     cy.getDataTest("video_subtitles")
       .find("track")
       .should("have.attr", "src")

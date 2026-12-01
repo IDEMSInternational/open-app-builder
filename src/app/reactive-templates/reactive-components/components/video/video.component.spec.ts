@@ -70,14 +70,14 @@ describe("VideoComponent", () => {
   });
 
   it("renders the video with subtitles", async () => {
-    await render({ parameter_list: { subtitles_src: "video.vtt" } });
+    await render({ parameter_list: { subtitles_asset: "video.vtt" } });
     const element: HTMLElement = fixture.nativeElement;
 
     expect(element.querySelector("video")?.getAttribute("src")).toBe("assets/video.mp4");
     expect(element.querySelector("track")?.getAttribute("src")).toBe("assets/video.vtt");
   });
 
-  it("renders no subtitle track without subtitles_src", async () => {
+  it("renders no subtitle track without subtitles_asset", async () => {
     await render({});
 
     expect(fixture.nativeElement.querySelector("video")).not.toBeNull();
