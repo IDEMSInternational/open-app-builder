@@ -1,45 +1,48 @@
-@use "/src/theme/mixins";
-
 $background-primary: var(--button-background-primary, var(--gradient-primary-mid-vertical));
 $background-secondary: var(--button-background-secondary, var(--gradient-secondary-mid-vertical));
 $text-color-primary: var(--ion-color-primary-contrast);
 $text-color-secondary: var(--button-text-color-secondary, var(--ion-color-primary-contrast));
 
-ion-tab-button {
+.round-button {
+  position: relative;
+  overflow: hidden;
   display: flex;
+  flex-direction: column;
   align-items: center;
+  justify-content: center;
   width: var(--round-button-width);
   min-height: var(--round-button-min-height);
+  margin: 0;
   padding: 0;
+  border: none;
   border-radius: var(--ion-border-radius-rounded);
   background: $background-primary;
   color: $text-color-primary;
   box-shadow: var(--ion-default-box-shadow);
-  text-transform: none;
+  font-size: 12px;
+  line-height: normal;
+  letter-spacing: 0.03em;
   white-space: pre-line;
+  cursor: pointer;
 
-  &::part(native) {
-    flex: 1;
-    height: 100%;
-    padding: 0;
-    border-radius: var(--ion-border-radius-rounded);
+  &:disabled {
+    opacity: 0.4;
+    cursor: auto;
   }
 
   ion-icon {
-    @include mixins.flex-centered;
-    flex: auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
     width: 100%;
-    margin-bottom: 0;
+    font-size: 24px;
   }
 
   &[data-has-text] ion-icon {
-    place-items: flex-end;
-    margin-top: 5px;
+    margin-top: var(--tiny-margin);
   }
 
   .text {
-    display: flex;
-    align-items: center;
     margin-top: var(--tiny-margin);
     margin-bottom: var(--small-margin);
     font-size: var(--round-button-font-size);

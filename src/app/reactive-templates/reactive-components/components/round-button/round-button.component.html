@@ -1,18 +1,23 @@
-<ion-tab-button
+<button
+  type="button"
+  class="round-button ion-activatable"
   [attr.data-variant]="params.variant.value()"
-  [attr.data-has-text]="params.text.value() ? true : null"
+  [attr.data-has-text]="value() ? true : null"
   [attr.data-test]="name()"
   [disabled]="params.disabled.value()"
   (click)="onClick($event)"
 >
   @if (params.iconAsset.value()) {
     @if (isIconName()) {
-      <ion-icon [name]="params.iconAsset.value()"></ion-icon>
+      <ion-icon aria-hidden="true" [name]="params.iconAsset.value()"></ion-icon>
     } @else {
-      <ion-icon [src]="params.iconAsset.value() | translatedAsset"></ion-icon>
+      <ion-icon aria-hidden="true" [src]="params.iconAsset.value() | translatedAsset"></ion-icon>
     }
   }
-  @if (params.text.value()) {
-    <div class="text">{{ params.text.value() }}</div>
+  @if (value()) {
+    <span class="text">{{ value() }}</span>
   }
-</ion-tab-button>
+  @if (showRipple) {
+    <ion-ripple-effect type="unbounded"></ion-ripple-effect>
+  }
+</button>

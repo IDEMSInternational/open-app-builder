@@ -16,21 +16,27 @@ describe("RoundButtonComponent", () => {
   let fixture: ComponentFixture<RoundButtonComponent>;
   let handleActions: jasmine.Spy;
 
-  async function render(parameter_list: FlowTypes.TemplateRow["parameter_list"] = {}) {
+  async function render(parameter_list: FlowTypes.TemplateRow["parameter_list"] = {}, value = "") {
     fixture = TestBed.createComponent(RoundButtonComponent);
     fixture.componentRef.setInput("row", {
       _nested_name: "",
       name: "round",
       type: "round_button",
+      value,
       parameter_list,
       action_list: [{ trigger: "click", action_id: "set_local", args: ["x", "1"] }],
     } satisfies FlowTypes.TemplateRow);
+    // Resolves once the row's value has been evaluated and stored
+    const initialised = new Promise<void>((resolve) =>
+      fixture.componentRef.setInput("onInitialised", resolve)
+    );
     fixture.detectChanges();
+    await initialised;
     await fixture.whenStable();
     fixture.detectChanges();
   }
 
-  const button = (): HTMLElement => fixture.nativeElement.querySelector("ion-tab-button");
+  const button = (): HTMLButtonElement => fixture.nativeElement.querySelector("button");
   const icon = (): any => fixture.nativeElement.querySelector("ion-icon");
 
   beforeEach(async () => {
@@ -85,8 +91,15 @@ describe("RoundButtonComponent", () => {
     expect(button().hasAttribute("data-has-text")).toBeFalse();
   });
 
-  it("shows an icon asset for its theme and language, and text below it", async () => {
-    await render({ icon_asset: "images/icon.svg", text: "Start" });
+  it("is a native button, so it can be used with a keyboard and screen readers", async () => {
+    await render({ icon_asset: "arrow-back" });
+
+    expect(button().type).toBe("button");
+    expect(icon().getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("shows an icon asset for its theme and language, and its value as text below it", async () => {
+    await render({ icon_asset: "images/icon.svg" }, "Start");
 
     expect(icon().src).toBe("assets/images/icon.svg");
     expect(button().textContent.trim()).toBe("Start");
@@ -122,7 +135,7 @@ describe("RoundButtonComponent", () => {
 
     button().click();
 
-    expect((button() as any).disabled).toBeTrue();
+    expect(button().disabled).toBeTrue();
     expect(handleActions).not.toHaveBeenCalled();
   });
 });
