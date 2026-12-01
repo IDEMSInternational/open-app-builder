@@ -47,7 +47,12 @@ async function render<T>(component: Type<T>, row: Partial<FlowTypes.TemplateRow>
 
   const fixture = TestBed.createComponent(component);
   fixture.componentRef.setInput("row", { _nested_name: "", name: "row", ...row });
+  // Resolves once the row's value has been evaluated and stored
+  const initialised = new Promise<void>((resolve) =>
+    fixture.componentRef.setInput("onInitialised", resolve)
+  );
   fixture.detectChanges();
+  await initialised;
   await fixture.whenStable();
   fixture.detectChanges();
   return fixture;
