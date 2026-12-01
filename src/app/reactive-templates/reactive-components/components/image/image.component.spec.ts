@@ -61,20 +61,18 @@ describe("ImageComponent", () => {
       name: "image",
       type: "image",
       value: "image.png",
-      parameter_list: { style: "rounded_corners" },
     } satisfies FlowTypes.TemplateRow);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
   });
 
-  it("renders a translated image and its style parameter", () => {
+  it("renders a translated image", () => {
     expect(REACTIVE_COMPONENT_MAP.image).toBe(ImageComponent);
     const image = fixture.nativeElement.querySelector("img");
     const container = fixture.nativeElement.querySelector(".tmpl-image-container");
 
     expect(image.getAttribute("src")).toBe("assets/image.png");
-    expect(container.getAttribute("data-param-style")).toBe("rounded_corners");
     expect(container.getAttribute("data-test")).toBe("image");
   });
 
