@@ -887,7 +887,8 @@
   }
 
   // Radio Button Grid
-  plh-radio-button-grid {
+  plh-radio-button-grid,
+  oab-radio-button-grid {
     .radio-buttons {
       &[data-variant~="flex"],
       &[data-variant~="default"] {

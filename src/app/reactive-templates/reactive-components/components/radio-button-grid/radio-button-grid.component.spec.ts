@@ -72,9 +72,9 @@ describe("RadioButtonGridComponent", () => {
   });
 
   it("stores the selected option as an object when value_as_object is true", async () => {
-    component.params.answerList.setValue([
-      { name: "option_1", text: "First" },
-      { name: "option_2", text: "Second" },
+    component.params.options.setValue([
+      { key: "option_1", value: "First" },
+      { key: "option_2", value: "Second" },
     ]);
     component.params.valueAsObject.setValue(true);
     const setExpression = spyOn(component, "setExpression").and.resolveTo();
@@ -93,7 +93,7 @@ describe("RadioButtonGridComponent", () => {
   });
 
   it("applies the initial selected option without triggering changed actions", async () => {
-    component.params.answerList.setValue([{ name: "option_2", text: "Second" }]);
+    component.params.options.setValue([{ key: "option_2", value: "Second" }]);
     component.params.initialSelectedOptionKey.setValue("option_2");
     const setExpression = spyOn(component, "setExpression").and.resolveTo();
     const triggerActions = spyOn(component, "triggerActions");
@@ -107,7 +107,7 @@ describe("RadioButtonGridComponent", () => {
 
   it("does not override a value authored on the row", async () => {
     spyOn(component, "expression").and.returnValue("option_1");
-    component.params.answerList.setValue([{ name: "option_2", text: "Second" }]);
+    component.params.options.setValue([{ key: "option_2", value: "Second" }]);
     component.params.initialSelectedOptionKey.setValue("option_2");
     const setExpression = spyOn(component, "setExpression").and.resolveTo();
 
@@ -119,42 +119,60 @@ describe("RadioButtonGridComponent", () => {
 
   it("warns when the initial selected option key matches no option", async () => {
     const warn = spyOn(console, "warn");
-    component.params.answerList.setValue([{ name: "option_2", text: "Second" }]);
+    component.params.options.setValue([{ key: "option_2", value: "Second" }]);
     component.params.initialSelectedOptionKey.setValue("option_3");
 
     fixture.detectChanges();
     await fixture.whenStable();
 
     expect(warn).toHaveBeenCalledWith(
-      jasmine.stringContaining("does not match any answer option"),
+      jasmine.stringContaining("does not match any option"),
       jasmine.anything()
     );
   });
 
-  it("reads options from a `key: value` text list", () => {
-    component.params.answerList.setValue("name: a | text: A; name: b | text: B");
+  it("shows no options unless options is a list", () => {
+    component.params.options.setValue("key: a | value: A; key: b | value: B");
 
-    expect(component.radioItems().map((item) => item.name)).toEqual(["a", "b"]);
+    expect(component.radioItems()).toEqual([]);
   });
 
-  it("reads options from a list stored as JSON text", () => {
-    component.params.answerList.setValue('[{"name":"a","text":"A"},{"name":"b","text":"B"}]');
+  it("reads options with the fields named by options_key and options_value", () => {
+    component.params.options.setValue([
+      { id: "a", label: "A" },
+      { id: "b", label: "" },
+    ]);
+    component.params.optionsKey.setValue("id");
+    component.params.optionsValue.setValue("label");
 
-    expect(component.radioItems().map((item) => item.name)).toEqual(["a", "b"]);
+    expect(component.radioItems().map((item) => component.optionKey(item))).toEqual(["a"]);
   });
 
-  it("falls back to the default variant for an unknown variant", () => {
-    component.params.variant.setValue("Card" as any);
+  it("combines a layout with the secondary variant", () => {
+    component.params.variant.setValue("secondary flex");
 
-    expect(component.params.variant.value()).toBe("default");
+    expect(component.variant()).toBe("flex secondary");
+    expect(component.layout()).toBe("flex");
+  });
+
+  it("uses the default layout, with a warning, for an unknown variant", () => {
+    const warn = spyOn(console, "warn");
+    component.params.variant.setValue("Card");
+    fixture.detectChanges();
+
+    expect(component.variant()).toBe("default");
+    expect(warn).toHaveBeenCalledWith(
+      "[radio_button_grid] unknown variant",
+      jasmine.objectContaining({ unknown: ["Card"] })
+    );
   });
 
   it("matches a numeric option key with the stored text key", () => {
-    component.params.answerList.setValue([{ name: 1, text: "One" }]);
+    component.params.options.setValue([{ key: 1, value: "One" }]);
     component.value = signal("1");
 
     expect(component.isOptionSelected(component.radioItems()[0])).toBeTrue();
-    expect(component.selectedOptionKey()).toBe(1 as any);
+    expect(component.selectedOptionKey()).toBe(1);
   });
 
   it("does not trigger changed actions when the selected object key is unchanged", async () => {

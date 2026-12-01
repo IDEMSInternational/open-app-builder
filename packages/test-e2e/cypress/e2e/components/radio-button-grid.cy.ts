@@ -23,8 +23,9 @@ describe("radio button grid component", () => {
     cy.getDataTest("grid_card").find("ion-radio").should("have.length", 3);
   });
 
-  it("keeps card styles out of the default variant", () => {
+  it("keeps card and option styles apart", () => {
     option("grid_default", "Option 1").should("have.css", "text-align", "center");
+    cy.getDataTest("grid_card").find("ion-item").first().should("have.css", "box-shadow", "none");
   });
 
   it("uses the default variant for an unknown variant", () => {
@@ -35,9 +36,21 @@ describe("radio button grid component", () => {
     option("grid_numbers", "Two").click().should("have.attr", "data-selected", "true");
   });
 
-  it("reads options written as text", () => {
-    option("grid_text_options", "A").should("exist");
-    option("grid_text_options", "B").should("exist");
+  it("reads options with the fields named by options_key and options_value", () => {
+    option("grid_custom_keys", "Custom B").click().should("have.attr", "data-selected", "true");
+  });
+
+  it("combines a layout with the secondary variant", () => {
+    cy.getDataTest("grid_secondary").should("have.attr", "data-variant", "flex secondary");
+    option("grid_default", "Option 2").click();
+    option("grid_secondary", "Option 2").click();
+    cy.getDataTest("grid_secondary").should(($grid) => {
+      const selected = (grid: JQuery) =>
+        getComputedStyle(grid.find('.item[data-selected="true"]')[0]).backgroundImage;
+      const primary = selected(Cypress.$('[data-test="grid_default"]'));
+      expect(selected($grid)).to.not.eq("none");
+      expect(selected($grid)).to.not.eq(primary);
+    });
   });
 
   it("shows option images", () => {

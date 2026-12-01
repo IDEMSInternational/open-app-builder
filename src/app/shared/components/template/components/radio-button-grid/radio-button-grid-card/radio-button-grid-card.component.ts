@@ -1,8 +1,5 @@
-import { NgStyle } from "@angular/common";
 import { Component, input, output } from "@angular/core";
-import { IonicModule } from "@ionic/angular";
 import { IAnswerOption } from "src/app/shared/utils";
-import { TranslatedAssetPipe } from "../../../pipes/plh-asset.pipe";
 
 /**
  * Boxed 'card' variant of the radio button grid.
@@ -17,7 +14,7 @@ import { TranslatedAssetPipe } from "../../../pipes/plh-asset.pipe";
   selector: "radio-button-grid-card",
   templateUrl: "./radio-button-grid-card.component.html",
   styleUrls: ["./radio-button-grid-card.component.scss"],
-  imports: [NgStyle, IonicModule, TranslatedAssetPipe],
+  standalone: false,
 })
 export class RadioButtonGridCardComponent {
   /** Currently selected value (matched against `optionsKey`). */
