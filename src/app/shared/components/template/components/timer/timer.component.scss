@@ -13,7 +13,7 @@ $button-background: var(--timer-button-background, var(--ion-color-primary-500))
     font-size: var(--timer-counter-font-size);
     color: var(--ion-color-primary);
     @media (max-width: 320px) {
-      font-size: text-size.scaled(30px);
+      font-size: text-size.scaled(30px, $max: 1.4);
     }
   }
 }

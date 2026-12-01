@@ -161,6 +161,8 @@ Text grows with the device's text size setting (Dynamic Type on iOS). On iOS, Io
 
 `--text-px` is 1px at the default text size on every platform (the default root is 16px, or 17px on iOS), and grows with the root font size up to `--text-scale-max` (in `src/theme/_text-size.scss`). So nothing changes at the default setting, and a font size and its line height grow together. Line heights need converting too, or lines of text overlap as they grow.
 
+Text that is already large can grow less than other text: `text-size.scaled(40px, $max: 1.4)` grows to at most 1.4 times its default size. The timer digits use this, so they still fit between the timer's buttons on a narrow phone.
+
 Values that are not a single px length (`em`, `rem`, `var()`) are left as they are. An `em` size already follows the text around it. A `rem` size also grows, but isn't limited by `--text-scale-max`, and renders about 6% larger on iOS than on the web, as the iOS root is 17px.
 
 Icons (`--icon-size-*`) and other box sizes are not text sizes, and stay fixed. A box that holds text must grow with it: use a `min-height` rather than a `height`, or, where a fixed height is part of the design, scale the height too (`height: text-size.scaled(44px)`, as for text boxes).

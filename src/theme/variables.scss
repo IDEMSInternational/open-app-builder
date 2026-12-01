@@ -169,7 +169,8 @@
 
   // Timer //
   --timer-counter-height: 73px;
-  --timer-counter-font-size: #{text-size.scaled(40px)};
+  // Grows less than other text, so the digits fit between the buttons on a 375px wide screen
+  --timer-counter-font-size: #{text-size.scaled(40px, $max: 1.4)};
   --timer-title-width: 80%;
 
   // Combo box //
