@@ -165,15 +165,6 @@ Values that are not a single px length (`em`, `rem`, `var()`) are left as they a
 
 Icons (`--icon-size-*`) and other box sizes are not text sizes, and stay fixed. A box that holds text should set a `min-height` rather than a `height`, so the text isn't cut off when it grows.
 
-`yarn lint` (and the pre-commit hook) runs stylelint (`stylelint.config.mjs`), which rejects a px `font`, `font-size` or `line-height`, or a px value for a text-size custom property (a name containing `font-size` or starting with `--line-height`), unless it is written with `text-size.scaled()`. A `var()` fallback is allowed. Run it alone with `yarn lint:styles`. A size that should stay fixed, such as an icon sized with `font-size`, needs a disable comment that says why:
-
-```scss
-ion-icon {
-  // stylelint-disable-next-line declaration-property-value-disallowed-list -- icon
-  font-size: 32px;
-}
-```
-
 To preview larger text in a browser, set a larger font size on `html` in the developer tools, e.g. `20px` for 125%.
 
 ## Checking a change

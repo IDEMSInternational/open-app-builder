@@ -110,7 +110,6 @@ $tour-next-button-background: var(
     content: ":";
     position: absolute;
     display: flex;
-    // stylelint-disable-next-line declaration-property-value-disallowed-list -- time picker ":" separator, sized to the picker columns
     font-size: 30px;
     align-items: center;
     justify-content: center;
@@ -148,7 +147,6 @@ $tour-next-button-background: var(
     top: 0;
     right: 1px;
     font-weight: 300;
-    // stylelint-disable-next-line declaration-property-value-disallowed-list -- tour skip "×" icon
     font-size: 35px;
     color: var(--ion-color-primary);
   }
