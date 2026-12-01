@@ -28,8 +28,18 @@ ion-modal.template-popup-modal .popup-backdrop[data-fullscreen] .popup-container
   }
 }
 
-// Sticky display groups at the edge of the screen extend behind the device system bars, with padding
-// to keep their content clear of them. Only the group's own wrapper is padded, not nested display groups
+// Sticky display groups at the edge of the screen extend behind the device system bars, with space to
+// keep their content clear of them. Only the group's own wrapper gets the space, not nested display groups.
+// The space is a transparent border rather than padding: a group's `style_list` is applied inline, so its
+// padding would replace padding set here. The group's background still fills the border, and background
+// images are positioned against it, so they reach the edge of the screen.
+// Groups whose `style_list` already adds the safe area to their own padding keep just that
+@mixin system-bar-space($edge) {
+  &:not([style*="--ion-safe-area-#{$edge}"]) {
+    border-#{$edge}: var(--ion-safe-area-#{$edge}, 0px) solid transparent;
+    background-origin: border-box;
+  }
+}
 
 // Fullscreen pop-ups already reach the edges of the screen
 ion-modal.template-popup-modal {
@@ -40,11 +50,11 @@ ion-modal.template-popup-modal {
   }
 
   #{$sticky-top} > .display-group-wrapper {
-    padding-top: var(--ion-safe-area-top, 0px);
+    @include system-bar-space(top);
   }
 
   #{$sticky-bottom} > .display-group-wrapper {
-    padding-bottom: var(--ion-safe-area-bottom, 0px);
+    @include system-bar-space(bottom);
   }
 }
 
@@ -58,7 +68,7 @@ plh-main-header:has(ion-toolbar.header-hidden)
   ~ #{$shown-page}
   #{$sticky-top}
   > .display-group-wrapper {
-  padding-top: var(--ion-safe-area-top, 0px);
+  @include system-bar-space(top);
 }
 
 // Pages with no footer and nav-stacks stop above the bottom safe area, so reach the edge of the screen
@@ -67,7 +77,7 @@ plh-main-header:has(ion-toolbar.header-hidden)
   padding-bottom: 0;
 
   #{$sticky-bottom} > .display-group-wrapper {
-    padding-bottom: var(--ion-safe-area-bottom, 0px);
+    @include system-bar-space(bottom);
   }
 }
 
@@ -77,6 +87,6 @@ ion-modal.nav-stack-modal:has(#{$sticky-bottom}) {
   }
 
   #{$sticky-bottom} > .display-group-wrapper {
-    padding-bottom: var(--ion-safe-area-bottom, 0px);
+    @include system-bar-space(bottom);
   }
 }
