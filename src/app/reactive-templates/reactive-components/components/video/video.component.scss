@@ -4,22 +4,9 @@
   justify-content: center;
 
   video {
-    width: 100%;
-    max-width: var(--video-max-width);
+    width: var(--video-max-width);
+    max-width: 100%;
     border-radius: var(--ion-border-radius-secondary);
-  }
-
-  &.left {
-    justify-content: start;
-  }
-  &.right {
-    justify-content: flex-end;
-  }
-  &.center {
-    justify-content: center;
-  }
-  &.rounded_corners {
-    border-radius: var(--ion-border-radius-standard);
   }
 }
 

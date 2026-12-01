@@ -5,7 +5,6 @@ import { ROW_PARAMETERS, RowBaseComponent } from "../../row-base.component";
 
 const parameters = () =>
   defineParameters({
-    style: new Parameter("style", ""),
     subtitlesSrc: new Parameter("subtitles_src", ""),
   });
 

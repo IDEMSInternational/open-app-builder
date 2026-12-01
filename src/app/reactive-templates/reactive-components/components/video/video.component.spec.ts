@@ -69,13 +69,12 @@ describe("VideoComponent", () => {
     expect(REACTIVE_COMPONENT_MAP.video).toBe(VideoComponent);
   });
 
-  it("renders the video with subtitles and style", async () => {
-    await render({ parameter_list: { subtitles_src: "video.vtt", style: "left" } });
+  it("renders the video with subtitles", async () => {
+    await render({ parameter_list: { subtitles_src: "video.vtt" } });
     const element: HTMLElement = fixture.nativeElement;
 
     expect(element.querySelector("video")?.getAttribute("src")).toBe("assets/video.mp4");
     expect(element.querySelector("track")?.getAttribute("src")).toBe("assets/video.vtt");
-    expect(element.querySelector(".tmpl-video-container")?.classList).toContain("left");
   });
 
   it("renders no subtitle track without subtitles_src", async () => {
