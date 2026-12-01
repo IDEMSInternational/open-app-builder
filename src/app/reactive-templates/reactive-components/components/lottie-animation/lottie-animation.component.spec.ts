@@ -93,16 +93,10 @@ describe("LottieAnimationComponent", () => {
     expect(container.getAttribute("data-test")).toBe("animation");
   });
 
-  it("plays once with loop: false, and adds the style to the container", async () => {
-    await render({
-      value: "lottie/animation.json",
-      parameter_list: { loop: "false", style: "rounded_corners" },
-    });
+  it("plays once with loop: false", async () => {
+    await render({ value: "lottie/animation.json", parameter_list: { loop: "false" } });
 
     expect(playerOptions()).toEqual({ path: "assets/lottie/animation.json", loop: false });
-    const container = fixture.nativeElement.querySelector(".tmpl-lottie-anim-container");
-    expect(container.classList).toContain("tmpl-lottie-anim-container");
-    expect(container.classList).toContain("rounded_corners");
   });
 
   it("changes the animation when its reactive value changes", async () => {

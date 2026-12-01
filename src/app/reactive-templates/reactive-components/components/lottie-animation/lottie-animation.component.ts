@@ -7,14 +7,12 @@ import { ROW_PARAMETERS, RowBaseComponent } from "../../row-base.component";
 const parameters = () =>
   defineParameters({
     loop: new Parameter("loop", true),
-    style: new Parameter("style", ""),
   });
 
 /** Plays the lottie animation at the asset path given by the row's value */
 @Component({
   selector: "oab-lottie-animation",
   templateUrl: "./lottie-animation.component.html",
-  styleUrls: ["../../../../shared/components/template/components/tmpl-components-common.scss"],
   imports: [LottieComponent],
   providers: [{ provide: ROW_PARAMETERS, useFactory: parameters }],
 })
