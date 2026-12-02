@@ -24,6 +24,8 @@ You do **not** need to install Gradle. The project uses the [Gradle wrapper](htt
 
     Older versions of Xcode cannot build the project at all. If you build for iOS, make sure you have updated before attempting a build.
 
+    From April 2027, the App Store only accepts apps built with Xcode 27 or newer. See [Building and deploying to iOS](building-and-deploying-to-ios.md#xcode).
+
 ## Additional Developer Prerequisites
 
 1. Install angular CLI - `npm i -g @angular/cli`

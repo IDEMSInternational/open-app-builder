@@ -14,6 +14,8 @@ In order to run applications locally on an iOS device or simulator (Apple's term
 
 **XCode 26 or newer is required.** This minimum is set by Capacitor — older versions of XCode cannot build the project.
 
+**XCode 27 or newer is required to upload to the App Store from April 2027.** Apple only accepts apps built with the iOS 27 SDK from then on. Apps built with that SDK must use the UIScene life cycle, which this project adopted with the Capacitor 8 upgrade: an older version of the app built with XCode 27 will not launch on iOS 27.
+
 You will also need XCode CLI tools. These may have been installed with XCode, run `xcode-select -v` to check. If not already installed, run `xcode-select --install`. The CLI tools may need to be configured using the command `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`.
 
 ### CocoaPods
