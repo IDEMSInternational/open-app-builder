@@ -1215,6 +1215,8 @@ PODS:
     - GCDWebServer (~> 3.0)
   - CapacitorClipboard (8.0.1):
     - Capacitor
+  - CapacitorCommunityDevice (8.0.0):
+    - Capacitor
   - CapacitorCommunityFileOpener (8.0.1):
     - Capacitor
   - CapacitorCordova (8.6.0)
@@ -1263,8 +1265,6 @@ PODS:
   - CapacitorShare (8.0.3):
     - Capacitor
   - CapacitorSplashScreen (8.0.2):
-    - Capacitor
-  - CapacitorStatusBar (8.0.4):
     - Capacitor
   - CapacitorToast (8.0.1):
     - Capacitor
@@ -1527,6 +1527,7 @@ DEPENDENCIES:
   - "CapacitorApp (from `../../node_modules/@capacitor/app`)"
   - CapacitorBlobWriter (from `../../node_modules/capacitor-blob-writer`)
   - "CapacitorClipboard (from `../../node_modules/@capacitor/clipboard`)"
+  - "CapacitorCommunityDevice (from `../../node_modules/@capacitor-community/device`)"
   - "CapacitorCommunityFileOpener (from `../../node_modules/@capacitor-community/file-opener`)"
   - "CapacitorCordova (from `../../node_modules/@capacitor/ios`)"
   - "CapacitorDevice (from `../../node_modules/@capacitor/device`)"
@@ -1545,7 +1546,6 @@ DEPENDENCIES:
   - "CapacitorScreenOrientation (from `../../node_modules/@capacitor/screen-orientation`)"
   - "CapacitorShare (from `../../node_modules/@capacitor/share`)"
   - "CapacitorSplashScreen (from `../../node_modules/@capacitor/splash-screen`)"
-  - "CapacitorStatusBar (from `../../node_modules/@capacitor/status-bar`)"
   - "CapacitorToast (from `../../node_modules/@capacitor/toast`)"
   - "CapawesomeCapacitorAppUpdate (from `../../node_modules/@capawesome/capacitor-app-update`)"
   - FirebaseCore (~> 12)
@@ -1601,6 +1601,8 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/capacitor-blob-writer"
   CapacitorClipboard:
     :path: "../../node_modules/@capacitor/clipboard"
+  CapacitorCommunityDevice:
+    :path: "../../node_modules/@capacitor-community/device"
   CapacitorCommunityFileOpener:
     :path: "../../node_modules/@capacitor-community/file-opener"
   CapacitorCordova:
@@ -1635,8 +1637,6 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/@capacitor/share"
   CapacitorSplashScreen:
     :path: "../../node_modules/@capacitor/splash-screen"
-  CapacitorStatusBar:
-    :path: "../../node_modules/@capacitor/status-bar"
   CapacitorToast:
     :path: "../../node_modules/@capacitor/toast"
   CapawesomeCapacitorAppUpdate:
@@ -1651,6 +1651,7 @@ SPEC CHECKSUMS:
   CapacitorApp: 7b7e43debe505bc61beedb83796aa1368c86078b
   CapacitorBlobWriter: d709e5d22ab9989afd730eb4773873d1ded5fd08
   CapacitorClipboard: c75fdaa6e622111119f35e7914ecfc67b05efecb
+  CapacitorCommunityDevice: 77d308f4f520ba05302d4fa5198f91e322c2275c
   CapacitorCommunityFileOpener: e8e4573db3f83a4d359a82b6d374865c364262bf
   CapacitorCordova: 922f0a94dae286165215f0c7cf16fbde662d5ee4
   CapacitorDevice: 708e742b60a61572cd593e44c809592e8f31da14
@@ -1668,7 +1669,6 @@ SPEC CHECKSUMS:
   CapacitorScreenOrientation: 0ccb98cbbfbb1dce509da837a3e35848128417ce
   CapacitorShare: 5b5e53347556bee89ae6163ed20b5b3c25fe75f1
   CapacitorSplashScreen: 7bf61c2001557ff9e195e601c6b87344480d3c65
-  CapacitorStatusBar: ff844df1f126da6c4fbc4028272425fa3a91e7e3
   CapacitorToast: 408036fbd702120d3adde3980b740f3c0fb60c9e
   CapawesomeCapacitorAppUpdate: c952614bc2c82c43ec3c12c06cd8a07b60da6d53
   FirebaseABTesting: 3f0f330ed5e19323fe512006d62a38399a7de7c1
@@ -1706,6 +1706,6 @@ SPEC CHECKSUMS:
   PromisesSwift: 217dea0fd5d2ad65222a109c48698add13cc1c5b
   RecaptchaInterop: 11e0b637842dfb48308d242afc3f448062325aba
 
-PODFILE CHECKSUM: cfb8fbcae584654c0849eac09154bd6c32343a54
+PODFILE CHECKSUM: 725f09c55cafd12913bd453f6126a4fe167b47e7
 
 COCOAPODS: 1.16.2
