@@ -8,6 +8,7 @@ import { TitleComponent } from "./title/title.component";
 import { ToggleBarComponent } from "./toggle-bar/toggle-bar";
 import { QueryComponent } from "./query/query.component";
 import { LoopComponent } from "./loop/loop.component";
+import { LottieAnimationComponent } from "./lottie-animation/lottie-animation.component";
 import { ActionComponent } from "./action/action.component";
 import { NavComponent } from "./nav/nav.component";
 import { SetGlobalComponent } from "./set-global/set-global.component";
@@ -35,6 +36,7 @@ export const REACTIVE_COMPONENT_MAP = {
   expression_builder: ExpressionBuilderComponent,
   image: ImageComponent,
   loop: LoopComponent,
+  lottie_animation: LottieAnimationComponent,
   popup: PopupComponent,
   nav: NavComponent,
   radio_list: RadioListComponent,
