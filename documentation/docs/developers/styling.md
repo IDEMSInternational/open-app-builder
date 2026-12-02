@@ -165,6 +165,12 @@ Text that is already large can grow less than other text: `text-size.scaled(40px
 
 Values that are not a single px length (`em`, `rem`, `var()`) are left as they are. An `em` size already follows the text around it. A `rem` size also grows, but isn't limited by `--text-scale-max`, and renders about 6% larger on iOS than on the web, as the iOS root is 17px.
 
+Spacing in `rem` grows in the same way on iOS. Where spacing should keep its default size, e.g. the side margins of a pop-up, which would otherwise squeeze its content at large text sizes, use `text-size.default-rem(2)`: 2rem at the default text size (32px, or 34px on iOS).
+
+On Android, the WebView zooms the text itself: font sizes and px line heights grow with the setting (up to 200%), while `rem`, `em` and `--text-px` lengths keep their default size. So spacing doesn't grow there.
+
+A flex item can't be narrower than its longest word (`min-width: auto`), so at large text sizes a long word can push a row wider than the screen. Give text in a row `min-width: 0`, so that the word breaks instead. Display groups do this for their text, title and display group children.
+
 Icons (`--icon-size-*`) and other box sizes are not text sizes, and stay fixed. A box that holds text must grow with it: use a `min-height` rather than a `height`, or, where a fixed height is part of the design, scale the height too (`height: text-size.scaled(44px)`, as for text boxes).
 
 On iOS, Ionic gives every `ion-button` a `min-height` in `em`, which grows with the text size and wins over a fixed `height`. An icon-only button with a fixed size, such as a round play button, needs `min-height: 0` to keep its shape.

@@ -71,6 +71,12 @@ Docs: `documentation/docs/developers/` (quickstart, `deployments.md`, `workflows
   `font-size`, debug and feedback tooling) stay px, with a comment saying why. This is a convention, not a lint
   rule: check styles in new code and in master merges. Details: `documentation/docs/developers/styling.md`
   → Text sizes. (verified 2026-12-01)
+- **`rem` spacing grows with the text size on iOS, past the 200% limit, and not at all on Android.** iOS sets
+  the root font size from Dynamic Type; Android's WebView text zoom only scales font sizes and px line heights.
+  Spacing that must keep its size (e.g. pop-up side margins, which otherwise squeeze the content) uses
+  `text-size.default-rem(2)` (`src/theme/_text-size.scss`). A long word in a flex row overflows unless the
+  text has `min-width: 0` (display groups set it for text, title and display group children). Check large
+  text on both platforms. (verified 2026-12-02: MX pop-ups and activity header, PR #3818 review)
 - **Markdown inserted with `[innerHTML]="… | markdown"` can't be styled from the component's SCSS**
   (emulated encapsulation), so the global `p` margin from `src/theme/_typography.scss` applies. For short
   labels inside a component, interpolate plain text (`{{ params().title }}`) as `plh_progress_bar` does,
