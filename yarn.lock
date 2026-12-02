@@ -19001,9 +19001,9 @@ __metadata:
   linkType: hard
 
 "hono@npm:^4.11.4":
-  version: 4.13.13
-  resolution: "hono@npm:4.13.13"
-  checksum: fd60e0f0f5a00fe7ac1a5d853ac14a141e0af396099288d626dff5faadfd5bb43a0ae488af46102a9bb1a1009bd388d07577b78b11ea407d0b7bd501eb0e48c5
+  version: 4.13.23
+  resolution: "hono@npm:4.13.23"
+  checksum: 4357b40f178c693f7e1c4cca3bf2f6e7ce0c4b02b2959320720f8c0e575591a663318678046ce6601908891b44af8607989ac1fac4ede74f9567e6f416ed61e9
   languageName: node
   linkType: hard
 
