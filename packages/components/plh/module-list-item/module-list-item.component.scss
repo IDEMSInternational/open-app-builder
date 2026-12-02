@@ -46,11 +46,14 @@ $highlighted-color: var(--module-list-item-color-highlighted, var(--ion-color-se
   display: flex;
   align-items: center;
 
+  // The title can be narrower than its longest word, so that it breaks the word rather than
+  // pushing the title and icon out of the card (e.g. at large text sizes)
   .text-wrapper {
     display: flex;
     align-items: center;
     justify-content: space-between;
     width: 100%;
+    min-width: 0;
   }
 
   .module-image {
@@ -71,6 +74,7 @@ $highlighted-color: var(--module-list-item-color-highlighted, var(--ion-color-se
   }
   .module-title {
     flex-shrink: 10;
+    min-width: 0;
     margin: 0 8px;
     margin-inline-end: auto;
     padding: 0 8px;
