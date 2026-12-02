@@ -19,16 +19,10 @@
             [value]="optionKey(item)"
           >
             <div class="item-content">
-              @if (item.image_asset) {
-                <div class="item-image-container">
-                  <img class="item-image" alt="" [src]="imageAsset(item) | translatedAsset" />
-                </div>
-              }
-              @if (item[params.optionsValue.value()]) {
-                <div class="item-text">
-                  <p>{{ item[params.optionsValue.value()] }}</p>
-                </div>
-              }
+              <ng-container
+                [ngTemplateOutlet]="optionContent"
+                [ngTemplateOutletContext]="{ $implicit: item }"
+              ></ng-container>
             </div>
           </ion-radio>
         </ion-item>
@@ -55,17 +49,24 @@
         [attr.data-selected]="isOptionSelected(item)"
         [style.--min-item-width]="params.itemWidth.value()"
       >
-        @if (item.image_asset) {
-          <div class="item-image-container">
-            <img class="item-image" alt="" [src]="imageAsset(item) | translatedAsset" />
-          </div>
-        }
-        @if (item[params.optionsValue.value()]) {
-          <div class="item-text">
-            <p>{{ item[params.optionsValue.value()] }}</p>
-          </div>
-        }
+        <ng-container
+          [ngTemplateOutlet]="optionContent"
+          [ngTemplateOutletContext]="{ $implicit: item }"
+        ></ng-container>
       </div>
     }
   </div>
 }
+
+<ng-template #optionContent let-item>
+  @if (item.image_asset) {
+    <div class="item-image-container">
+      <img class="item-image" alt="" [src]="imageAsset(item) | translatedAsset" />
+    </div>
+  }
+  @if (item[params.optionsValue.value()]) {
+    <div class="item-text">
+      <p>{{ item[params.optionsValue.value()] }}</p>
+    </div>
+  }
+</ng-template>

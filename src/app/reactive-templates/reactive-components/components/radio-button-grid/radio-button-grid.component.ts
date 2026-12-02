@@ -1,5 +1,5 @@
 import { Component, computed, effect, ViewEncapsulation } from "@angular/core";
-import { NgStyle } from "@angular/common";
+import { NgStyle, NgTemplateOutlet } from "@angular/common";
 import { IonicModule } from "@ionic/angular";
 import { TranslatedAssetPipe } from "src/app/shared/components/template/pipes/plh-asset.pipe";
 import { defineParameters, Parameter } from "../../parameters";
@@ -33,13 +33,16 @@ interface GridObjectValue {
 
 const isEmpty = (value: unknown) => value === undefined || value === null || value === "";
 
+/** Keys are compared as text, as the stored key is text while data list keys can be numbers */
+const isSameKey = (a: unknown, b: unknown) => String(a) === String(b);
+
 @Component({
   selector: "oab-radio-button-grid",
   templateUrl: "./radio-button-grid.component.html",
   styleUrls: ["./radio-button-grid.component.scss"],
   // The card variant styles the radios that ion-radio-group places in its own wrapper
   encapsulation: ViewEncapsulation.None,
-  imports: [IonicModule, NgStyle, TranslatedAssetPipe],
+  imports: [IonicModule, NgStyle, NgTemplateOutlet, TranslatedAssetPipe],
   providers: [{ provide: ROW_PARAMETERS, useFactory: parameters }],
 })
 export class RadioButtonGridComponent extends RowBaseComponent<ReturnType<typeof parameters>> {
@@ -120,7 +123,7 @@ export class RadioButtonGridComponent extends RowBaseComponent<ReturnType<typeof
 
   public isOptionSelected(item: GridOption): boolean {
     const selectedKey = this.selectedKey();
-    return !isEmpty(selectedKey) && String(this.optionKey(item)) === String(selectedKey);
+    return !isEmpty(selectedKey) && isSameKey(this.optionKey(item), selectedKey);
   }
 
   /** The option's image, or its checked image when selected */
@@ -141,16 +144,18 @@ export class RadioButtonGridComponent extends RowBaseComponent<ReturnType<typeof
   }
 
   public async handleKeySelection(selectedKey: string | number): Promise<void> {
-    if (String(selectedKey) === String(this.selectedKey())) return;
+    if (isSameKey(selectedKey, this.selectedKey())) return;
     await this.setExpression(this.buildValueForKey(selectedKey));
     this.triggerActions("changed");
   }
 
+  private findOption(key: unknown): GridOption | undefined {
+    return this.radioItems().find((item) => isSameKey(this.optionKey(item), key));
+  }
+
   private buildValueForKey(selectedKey: string | number): string | number | GridObjectValue {
     if (!this.params.valueAsObject.value()) return selectedKey;
-    const option = this.radioItems().find(
-      (item) => String(this.optionKey(item)) === String(selectedKey)
-    );
+    const option = this.findOption(selectedKey);
     return { key: selectedKey, value: option?.[this.params.optionsValue.value()] ?? null };
   }
 
@@ -170,9 +175,7 @@ export class RadioButtonGridComponent extends RowBaseComponent<ReturnType<typeof
       );
       return;
     }
-    const option = this.radioItems().find(
-      (item) => String(this.optionKey(item)) === String(initialKey)
-    );
+    const option = this.findOption(initialKey);
     if (!option) {
       console.warn("[radio_button_grid] `initial_selected_option_key` does not match any option", {
         row: this.name(),
