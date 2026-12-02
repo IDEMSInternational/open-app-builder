@@ -832,7 +832,7 @@
     &[data-variant~="plh_completion"] {
       .popup-container {
         min-height: 70vh;
-        padding: 0 1.4rem;
+        padding: 0 text-size.default-rem(1.4);
         .popup-content {
           border-radius: 40px;
           border: none !important;

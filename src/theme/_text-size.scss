@@ -21,6 +21,13 @@
   @return $value;
 }
 
+/// `$n` rem at the default text size, for spacing that should not grow with the text, e.g.
+/// `default-rem(2)` -> `calc(2px * var(--font-root))`: 32px, or 34px on iOS. A plain `rem` grows with
+/// the device text size on iOS, without the `--text-scale-max` limit
+@function default-rem($n) {
+  @return calc(#{$n}px * var(--font-root));
+}
+
 /// Whether a theme variable holds a text size: its name contains `font-size` or starts with
 /// `line-height`
 @function is-text-size-variable($name) {
