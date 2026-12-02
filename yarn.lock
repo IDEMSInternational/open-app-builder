@@ -2567,6 +2567,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@capacitor-community/device@npm:^8.0.0":
+  version: 8.0.0
+  resolution: "@capacitor-community/device@npm:8.0.0"
+  peerDependencies:
+    "@capacitor/core": ">=8.0.0"
+  checksum: 6900260b935f3eafc298aa9481a92097385977e41540b58f80a49c49f96fab91408b310add0f835ed672ea1dfcd826e299bda3c4d695f88121d5e6f2f2160555
+  languageName: node
+  linkType: hard
+
 "@capacitor-community/file-opener@npm:^8.0.1":
   version: 8.0.1
   resolution: "@capacitor-community/file-opener@npm:8.0.1"
@@ -17812,6 +17821,7 @@ __metadata:
     "@angular/platform-browser": ~21.2.4
     "@angular/platform-browser-dynamic": ~21.2.4
     "@angular/router": ~21.2.4
+    "@capacitor-community/device": ^8.0.0
     "@capacitor-community/file-opener": ^8.0.1
     "@capacitor-firebase/app-check": ^8.6.0
     "@capacitor-firebase/authentication": ^8.6.0

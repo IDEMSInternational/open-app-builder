@@ -1215,6 +1215,8 @@ PODS:
     - GCDWebServer (~> 3.0)
   - CapacitorClipboard (8.0.1):
     - Capacitor
+  - CapacitorCommunityDevice (8.0.0):
+    - Capacitor
   - CapacitorCommunityFileOpener (8.0.1):
     - Capacitor
   - CapacitorCordova (8.6.0)
@@ -1525,6 +1527,7 @@ DEPENDENCIES:
   - "CapacitorApp (from `../../node_modules/@capacitor/app`)"
   - CapacitorBlobWriter (from `../../node_modules/capacitor-blob-writer`)
   - "CapacitorClipboard (from `../../node_modules/@capacitor/clipboard`)"
+  - "CapacitorCommunityDevice (from `../../node_modules/@capacitor-community/device`)"
   - "CapacitorCommunityFileOpener (from `../../node_modules/@capacitor-community/file-opener`)"
   - "CapacitorCordova (from `../../node_modules/@capacitor/ios`)"
   - "CapacitorDevice (from `../../node_modules/@capacitor/device`)"
@@ -1598,6 +1601,8 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/capacitor-blob-writer"
   CapacitorClipboard:
     :path: "../../node_modules/@capacitor/clipboard"
+  CapacitorCommunityDevice:
+    :path: "../../node_modules/@capacitor-community/device"
   CapacitorCommunityFileOpener:
     :path: "../../node_modules/@capacitor-community/file-opener"
   CapacitorCordova:
@@ -1646,6 +1651,7 @@ SPEC CHECKSUMS:
   CapacitorApp: 7b7e43debe505bc61beedb83796aa1368c86078b
   CapacitorBlobWriter: d709e5d22ab9989afd730eb4773873d1ded5fd08
   CapacitorClipboard: c75fdaa6e622111119f35e7914ecfc67b05efecb
+  CapacitorCommunityDevice: 77d308f4f520ba05302d4fa5198f91e322c2275c
   CapacitorCommunityFileOpener: e8e4573db3f83a4d359a82b6d374865c364262bf
   CapacitorCordova: 922f0a94dae286165215f0c7cf16fbde662d5ee4
   CapacitorDevice: 708e742b60a61572cd593e44c809592e8f31da14
@@ -1700,6 +1706,6 @@ SPEC CHECKSUMS:
   PromisesSwift: 217dea0fd5d2ad65222a109c48698add13cc1c5b
   RecaptchaInterop: 11e0b637842dfb48308d242afc3f448062325aba
 
-PODFILE CHECKSUM: 84a711fa8ff1d26726c4bcbf62ff06da83a8f7a6
+PODFILE CHECKSUM: 725f09c55cafd12913bd453f6126a4fe167b47e7
 
 COCOAPODS: 1.16.2
