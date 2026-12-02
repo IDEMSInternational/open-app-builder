@@ -12,7 +12,7 @@ interface AccordionSection {
 const parameters = () =>
   defineParameters({
     disabled: new Parameter("disabled", false),
-    multiple: new Parameter("multiple", true),
+    multiple: new Parameter("multiple", false),
   });
 
 @Component({

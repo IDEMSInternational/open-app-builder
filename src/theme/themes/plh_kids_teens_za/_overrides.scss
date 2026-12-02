@@ -14,7 +14,8 @@
   plh-radio-group .btn_triangle_container {
     --radio-group-background-selected: var(--ion-color-primary-300);
   }
-  plh-radio-button-grid {
+  plh-radio-button-grid,
+  oab-radio-button-grid {
     --radio-group-background-selected: var(--ion-color-primary-300);
     --radio-group-border-selected: 1px solid var(--ion-color-primary-400);
   }
