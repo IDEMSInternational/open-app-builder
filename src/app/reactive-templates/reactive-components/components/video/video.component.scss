@@ -1,0 +1,15 @@
+.tmpl-video-container {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+
+  video {
+    width: var(--video-max-width);
+    max-width: 100%;
+    border-radius: var(--ion-border-radius-secondary);
+  }
+}
+
+::cue {
+  font-size: var(--video-subtitles-medium);
+}
