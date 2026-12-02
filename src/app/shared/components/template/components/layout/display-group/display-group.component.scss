@@ -1,3 +1,9 @@
+// Themable colours (set in a theme's $variable-overrides)
+$box-secondary-alt-background: var(
+  --display-group-box-secondary-alt-background,
+  var(--ion-color-secondary-600)
+);
+
 :host {
   width: 100%;
 }
@@ -50,10 +56,11 @@
   > plh-template-component:not([data-hidden="true"]) {
   margin: 0;
 }
+// Rows in a column are spaced in the same way as rows on a page
 .display-group-wrapper[data-param-style~="column"]
   > plh-template-component:not([data-hidden="true"])
   ~ plh-template-component:not([data-hidden="true"]) {
-  margin: 1em 0 0 0;
+  margin: var(--row-margin-top) 0 0 0;
 }
 
 .display-group-wrapper[data-variant~="inline_padding"] {
@@ -63,11 +70,12 @@
 
 .display-group-wrapper {
   &[data-variant~="box_gray"],
+  &[data-variant~="box_green"],
   &[data-variant~="box_primary"],
   &[data-variant~="box_secondary"],
   &[data-variant~="box_secondary_alt"],
   &[data-variant~="box_white"] {
-    margin-top: var(--regular-margin);
+    // No outer margin: spacing between rows comes from --row-margin-top (template-component.scss)
     padding: var(--regular-padding);
     border-radius: var(--ion-border-radius-secondary);
     flex: 1;
@@ -81,6 +89,11 @@
     --border-color: var(--ion-color-gray-300);
   }
 
+  &[data-variant~="box_green"] {
+    --background-color: var(--ion-color-green-100);
+    --border-color: var(--ion-color-green-500);
+  }
+
   &[data-variant~="box_primary"] {
     --background-color: var(--ion-color-primary-200);
     --border-color: var(--ion-color-primary-500);
@@ -92,7 +105,7 @@
   }
 
   &[data-variant~="box_secondary_alt"] {
-    --background-color: var(--ion-color-secondary-600);
+    --background-color: #{$box-secondary-alt-background};
     --border-color: var(--ion-color-secondary-200);
   }
 

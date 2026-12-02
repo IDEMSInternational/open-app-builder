@@ -1,0 +1,5 @@
+@if (value()) {
+  <div class="tmpl-image-container" [attr.data-test]="name()">
+    <img [src]="value() | translatedAsset" alt="" />
+  </div>
+}

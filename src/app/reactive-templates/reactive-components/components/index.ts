@@ -13,21 +13,43 @@ import { NavComponent } from "./nav/nav.component";
 import { SetGlobalComponent } from "./set-global/set-global.component";
 import { DisplayGroupComponent } from "./display-group/display-group.component";
 import { UpdateComponent } from "./update/update.component";
+import { ExpressionBuilderComponent } from "./expression-builder/expression-builder.component";
+import { RadioListComponent } from "./radio-list/radio-list.component";
+import { TextBubbleComponent } from "./text-bubble/text-bubble.component";
+import { RadioButtonGridComponent } from "./radio-button-grid/radio-button-grid.component";
+import { PopupComponent } from "./popup/popup.component";
+import { AccordionComponent } from "./accordion/accordion.component";
+import { AccordionSectionComponent } from "./accordion/accordion-section/accordion-section.component";
+import { ImageComponent } from "./image/image.component";
+import { VideoComponent } from "./video/video.component";
+import { YoutubeComponent } from "./youtube/youtube.component";
+import { PLH_REACTIVE_COMPONENT_MAP } from "../plh";
 
 export const REACTIVE_COMPONENT_MAP = {
+  accordion: AccordionComponent,
+  accordion_section: AccordionSectionComponent,
   action: ActionComponent,
   button: ButtonComponent,
   display_group: DisplayGroupComponent,
   dropdown: DropdownComponent,
+  expression_builder: ExpressionBuilderComponent,
+  image: ImageComponent,
   loop: LoopComponent,
+  popup: PopupComponent,
   nav: NavComponent,
+  radio_list: RadioListComponent,
+  radio_button_grid: RadioButtonGridComponent,
   set_global: SetGlobalComponent,
   set_variable: SetVariableComponent,
   template: NestedTemplateComponent,
   text: TextComponent,
+  text_bubble: TextBubbleComponent,
   text_box: TextBoxComponent,
   title: TitleComponent,
   toggle_bar: ToggleBarComponent,
   query: QueryComponent,
   update: UpdateComponent,
+  video: VideoComponent,
+  youtube: YoutubeComponent,
+  ...PLH_REACTIVE_COMPONENT_MAP,
 };

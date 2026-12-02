@@ -42,6 +42,14 @@ export class VariableStore implements IStore {
     return this.getStore(ref).watch(ref);
   }
 
+  getWithDescendants(ref: VariableReference, namespace?: string): any {
+    return this.getStore(ref).getWithDescendants(ref, namespace);
+  }
+
+  watchWithDescendants(ref: VariableReference, namespace?: string): Observable<any> {
+    return this.getStore(ref).watchWithDescendants(ref, namespace);
+  }
+
   /**
    * Watches multiple variable references across local/global/system stores.
    * Returns an empty object stream when no refs are provided, otherwise groups
@@ -96,6 +104,35 @@ export class VariableStore implements IStore {
         initialValue: {},
         equal: isEqual,
       }
+    );
+  }
+
+  /**
+   * Descendant-aware counterpart of 'watchMultiple', used where dynamic property/index access
+   * (e.g. `foo[someId]`) means a dependency's relevant descendants aren't known statically.
+   */
+  watchMultipleWithDescendants(
+    refs: VariableReference[],
+    namespace?: string
+  ): Observable<{ [key: string]: any }> {
+    const supportedRefs = refs.filter(
+      (ref): ref is VariableReference & { type: StoreType } => ref.type !== "loop"
+    );
+
+    if (supportedRefs.length === 0) {
+      return of({});
+    }
+
+    const observables = supportedRefs.map((ref) => this.watchWithDescendants(ref, namespace));
+
+    return combineLatest(observables).pipe(
+      map((values) => {
+        const result: { [key: string]: any } = {};
+        supportedRefs.forEach((ref, index) => {
+          result[ref.name] = values[index];
+        });
+        return result;
+      })
     );
   }
 
