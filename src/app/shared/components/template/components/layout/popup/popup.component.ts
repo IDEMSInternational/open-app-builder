@@ -41,11 +41,29 @@ export class TemplatePopupComponent implements OnInit, OnDestroy {
   ngOnInit() {
     this.setBackgroundImageStyles();
     if (this.isTopLevel()) this.lifecycleService.addOverlay(this.container, this.ionModal);
+    window.addEventListener("scroll", this.undoKeyboardScroll);
+    window.visualViewport?.addEventListener("resize", this.undoKeyboardScroll);
   }
 
   ngOnDestroy() {
     if (this.isTopLevel()) this.lifecycleService.removeOverlay(this.container);
+    window.removeEventListener("scroll", this.undoKeyboardScroll);
+    window.visualViewport?.removeEventListener("resize", this.undoKeyboardScroll);
   }
+
+  /**
+   * When the keyboard opens, iOS scrolls the whole app to centre the focused field above it, which moves a
+   * popup under the status bar. Pages are not affected, as Ionic scrolls their content itself.
+   * Scroll back if the field stays fully visible above the keyboard
+   */
+  private undoKeyboardScroll = () => {
+    const field = document.activeElement;
+    if (!window.scrollY || !field?.closest(".popup-content")) return;
+    const visibleHeight = window.visualViewport?.height ?? window.innerHeight;
+    if (field.getBoundingClientRect().bottom + window.scrollY <= visibleHeight) {
+      window.scrollTo(0, 0);
+    }
+  };
 
   /** Fullscreen pop-ups opened by `TemplateService.runStandaloneTemplate` get `nav_enter` */
   private isTopLevel() {

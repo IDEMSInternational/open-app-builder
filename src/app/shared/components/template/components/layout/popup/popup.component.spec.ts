@@ -32,9 +32,12 @@ function createComponent(props: Partial<ITemplatePopupComponentProps>) {
   return { component, modalCtrl, templateAssetService, lifecycleService, modal };
 }
 
+const initialisedComponents: TemplatePopupComponent[] = [];
+
 function createInitialisedComponent(props: Partial<ITemplatePopupComponentProps>) {
   const created = createComponent(props);
   created.component.ngOnInit();
+  initialisedComponents.push(created.component);
   return created;
 }
 
@@ -45,6 +48,9 @@ function clickOn(className: string) {
 }
 
 describe("TemplatePopupComponent", () => {
+  // Remove the window listeners added on init
+  afterEach(() => initialisedComponents.splice(0).forEach((component) => component.ngOnDestroy()));
+
   it("dismisses on backdrop click", () => {
     const { component, modalCtrl } = createComponent({});
     component.dismissOnBackdrop(clickOn("popup-backdrop"));
@@ -135,5 +141,44 @@ describe("TemplatePopupComponent", () => {
       expect(lifecycleService.removeOverlay).not.toHaveBeenCalled();
       TestBed.resetTestingModule();
     }
+  });
+
+  describe("scroll when the keyboard opens", () => {
+    let page: HTMLElement;
+
+    /** Focus a field in popup content, then scroll the page as iOS does when the keyboard opens */
+    function focusFieldAndScroll(fieldTop: number) {
+      page = document.createElement("div");
+      page.style.height = "10000px";
+      page.innerHTML = `<div class="popup-content"><input style="position: absolute; top: ${fieldTop}px" /></div>`;
+      document.body.appendChild(page);
+      page.querySelector("input").focus({ preventScroll: true });
+      window.scrollTo(0, 50);
+      window.dispatchEvent(new Event("scroll"));
+    }
+
+    afterEach(() => {
+      page.remove();
+      window.scrollTo(0, 0);
+    });
+
+    it("scrolls back when the focused field stays visible", () => {
+      createInitialisedComponent({});
+      focusFieldAndScroll(100);
+      expect(window.scrollY).toBe(0);
+    });
+
+    it("keeps the scroll when the focused field would be hidden by the keyboard", () => {
+      createInitialisedComponent({});
+      focusFieldAndScroll(window.innerHeight + 100);
+      expect(window.scrollY).toBe(50);
+    });
+
+    it("stops listening when the popup closes", () => {
+      const { component } = createInitialisedComponent({});
+      component.ngOnDestroy();
+      focusFieldAndScroll(100);
+      expect(window.scrollY).toBe(50);
+    });
   });
 });
