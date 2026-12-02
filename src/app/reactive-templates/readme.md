@@ -132,7 +132,6 @@ Components without reactive equivalents:
 * qr-code
 * radio-group 
 * radio-list x
-* round-icon-button
 * select-text
 * shared-data
 * simple-checkbox
