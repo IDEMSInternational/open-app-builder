@@ -326,12 +326,12 @@
         min-width: 124px;
 
         p {
-          font-size: var(--font-size-text-mid-size);
+          font-size: var(--font-size-text-medium);
           color: var(--ion-color-gray-900);
         }
 
         li {
-          font-size: var(--font-size-text-mid-size);
+          font-size: var(--font-size-text-medium);
           color: var(--ion-color-gray-900);
         }
       }
@@ -365,7 +365,7 @@
       border-bottom: 1px solid var(--ion-color-primary-variant-200);
     }
     .title-wrapper[data-variant~="page_banner"] h1 {
-      font-size: var(--font-size-text-extra-large) !important;
+      font-size: var(--font-size-title-medium) !important;
     }
   }
 
