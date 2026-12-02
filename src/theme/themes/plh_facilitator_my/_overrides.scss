@@ -467,7 +467,8 @@
   }
 
   // accordion
-  plh-accordion-component {
+  plh-accordion-component,
+  oab-accordion {
     ion-accordion {
       .accordion-section-title {
         font-size: var(--font-size-text-mid-size);
