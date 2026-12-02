@@ -832,16 +832,30 @@
     &[data-variant~="plh_completion"] {
       .popup-container {
         min-height: 70vh;
+        // Keeps a pop-up taller than the screen (e.g. at large text sizes) clear of the screen edges
+        max-height: calc(100% - var(--pop-up-top-padding) - var(--pop-up-bottom-padding));
         padding: 0 text-size.default-rem(1.4);
         .popup-content {
           border-radius: 40px;
           border: none !important;
           display: flex;
           flex-direction: column;
-          justify-content: center;
+          // Centred with margins (below), so that content taller than the pop-up starts at the top and
+          // all of it can be scrolled to
+          justify-content: flex-start;
           align-items: center;
           height: 100%;
           background: var(--popup-completion-background);
+          > * {
+            margin-block: auto;
+          }
+          // Content taller than the pop-up keeps its height, rather than being squeezed to the pop-up's
+          // height (template-component.scss), so the pop-up scrolls to its end
+          > plh-template-container:not([data-hidden="true"]):only-child,
+          > plh-template-container > plh-template-component:not([data-hidden="true"]):only-child {
+            flex: 1 0 auto;
+            height: auto;
+          }
         }
         plh-template-container {
           display: flex;
