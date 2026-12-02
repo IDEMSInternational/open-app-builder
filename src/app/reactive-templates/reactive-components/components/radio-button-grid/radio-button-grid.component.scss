@@ -1,0 +1,277 @@
+// Options
+$background: var(--radio-group-background, white);
+$background-selected: var(
+  --radio-group-background-selected,
+  var(--gradient-primary-light-vertical)
+);
+$border: var(--radio-group-border, var(--border-standard));
+$border-selected: var(--radio-group-border-selected, var(--border-standard));
+$border-radius: var(--radio-group-border-radius, var(--ion-border-radius-standard));
+$box-shadow: var(--radio-group-box-shadow, var(--ion-default-box-shadow));
+$text-size: var(--radio-button-font-size, 1.25rem);
+$text-color: var(--radio-button-font-color, var(--ion-color-primary));
+
+// Options with the secondary variant
+$background-secondary: var(--radio-group-background-secondary, white);
+$background-selected-secondary: var(
+  --radio-group-background-selected-secondary,
+  var(--gradient-secondary-light-vertical)
+);
+$border-secondary: var(--radio-group-border-secondary, var(--border-standard));
+$border-selected-secondary: var(--radio-group-border-selected-secondary, var(--border-standard));
+
+// Card variant
+$card-background: var(--radio-button-grid-background, transparent);
+$card-background-selected: var(
+  --radio-button-grid-background-selected,
+  var(--ion-color-primary-100)
+);
+$card-border-color: var(--radio-button-grid-border-color, var(--ion-color-gray-200));
+$card-border-color-selected: var(
+  --radio-button-grid-border-color-selected,
+  var(--ion-color-primary-200)
+);
+$card-background-selected-secondary: var(
+  --radio-button-grid-background-selected-secondary,
+  var(--ion-color-secondary-100)
+);
+$card-border-color-selected-secondary: var(
+  --radio-button-grid-border-color-selected-secondary,
+  var(--ion-color-secondary-200)
+);
+$card-radio-color-checked-secondary: var(
+  --radio-button-grid-radio-color-checked-secondary,
+  var(--ion-color-secondary)
+);
+
+// Not encapsulated, so every rule is scoped to the component
+oab-radio-button-grid {
+  .radio-buttons {
+    display: grid;
+
+    > .item {
+      border: $border;
+      border-radius: $border-radius;
+      text-align: center;
+      padding: 8px;
+      background: $background;
+      cursor: pointer;
+      box-shadow: $box-shadow;
+
+      &[data-selected="true"] {
+        background: $background-selected;
+        border: $border-selected;
+        transition: 0.2s linear;
+      }
+
+      .item-text {
+        font-size: $text-size;
+        color: $text-color;
+        width: 100%;
+      }
+    }
+
+    &[data-variant~="secondary"] > .item {
+      border: $border-secondary;
+      background: $background-secondary;
+
+      &[data-selected="true"] {
+        background: $background-selected-secondary;
+        border: $border-selected-secondary;
+      }
+    }
+  }
+
+  .radio-buttons[data-variant~="default"] > .item {
+    display: flex;
+    flex-direction: column;
+
+    .item-text {
+      margin-block: auto;
+
+      p {
+        margin: var(--text-outer-margin) 0;
+      }
+    }
+  }
+
+  .radio-buttons[data-variant~="circle-icon"] {
+    > .item {
+      border: none;
+      padding: 0;
+      box-shadow: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      background: transparent;
+    }
+
+    .item-image-container {
+      background: var(--ion-color-primary-50);
+      border: 1px solid var(--ion-color-primary-200);
+      border-radius: 50%;
+      width: 86px;
+      height: 86px;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+
+      img {
+        width: 48px;
+      }
+    }
+
+    .item-text {
+      margin-top: 6px;
+    }
+
+    > .item[data-selected="true"] {
+      background: unset;
+
+      .item-image-container {
+        border: 2px solid var(--ion-color-primary-300);
+        background: var(--ion-color-primary-200);
+      }
+
+      .item-text {
+        font-weight: bold;
+      }
+    }
+  }
+
+  .radio-buttons[data-variant~="flex"] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: stretch;
+    width: 100%;
+
+    > .item {
+      flex: 1 1 auto;
+      width: 25%;
+      min-width: var(--min-item-width, 10px);
+      background-color: $background;
+      box-shadow: $box-shadow;
+      border: $border;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 8px;
+
+      &[data-selected="true"] {
+        background-color: $background-selected;
+        border: $border-selected;
+      }
+
+      .item-image-container {
+        height: var(--icon-size-largest);
+
+        img {
+          height: 100%;
+        }
+      }
+
+      .item-text p {
+        font-size: var(--font-size-text-small);
+        text-align: center;
+        margin: 0;
+      }
+    }
+
+    &[data-variant~="secondary"] > .item {
+      border: $border-secondary;
+      background: $background-secondary;
+
+      &[data-selected="true"] {
+        background: $background-selected-secondary;
+        border: $border-selected-secondary;
+      }
+    }
+  }
+
+  // Each option is an ion-radio in a bordered box: image top-left, radio top-right
+  .radio-buttons[data-variant~="card"] {
+    // Make the ion-items grid items
+    ion-radio-group,
+    .radio-group-wrapper {
+      display: contents;
+    }
+
+    ion-item {
+      --background: #{$card-background};
+      --padding-start: 16px;
+      --padding-end: 16px;
+      --padding-top: 16px;
+      --padding-bottom: 16px;
+      --inner-padding-end: 0;
+      border: 2px solid $card-border-color;
+      border-radius: var(--ion-border-radius-small, 8px);
+      overflow: hidden;
+      cursor: pointer;
+
+      // The selected background and ripple fill the whole box, not just the radio
+      &::part(native) {
+        height: 100%;
+      }
+
+      &:has(ion-radio.radio-checked) {
+        --background: #{$card-background-selected};
+        border-color: $card-border-color-selected;
+      }
+    }
+
+    ion-radio {
+      width: 100%;
+      margin: 0;
+
+      // Line up the top of the image with the top of the radio
+      &::part(label) {
+        margin-top: 0;
+        margin-bottom: 0;
+      }
+    }
+
+    .item-content {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--small-margin, 8px);
+    }
+
+    .item-image-container {
+      width: 64px;
+      height: 64px;
+
+      .item-image {
+        width: 64px;
+        height: 64px;
+        object-fit: contain;
+      }
+    }
+
+    .item-text {
+      text-align: start;
+      color: $text-color;
+
+      p {
+        margin: 0;
+        font-size: $text-size;
+      }
+    }
+
+    &[data-variant~="secondary"] {
+      ion-radio {
+        --color-checked: #{$card-radio-color-checked-secondary};
+      }
+
+      ion-item:has(ion-radio.radio-checked) {
+        --background: #{$card-background-selected-secondary};
+        border-color: $card-border-color-selected-secondary;
+      }
+    }
+  }
+}

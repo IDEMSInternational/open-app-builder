@@ -5,8 +5,6 @@ import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { App } from "@capacitor/app";
 import { Device } from "@capacitor/device";
-import { StatusBar, Style } from "@capacitor/status-bar";
-import { EdgeToEdge } from "@capawesome/capacitor-android-edge-to-edge-support";
 import { DbService } from "./shared/services/db/db.service";
 import { SkinService } from "./shared/services/skin/skin.service";
 import { ThemeService } from "./feature/theme/services/theme.service";
@@ -41,6 +39,7 @@ import { ShareService } from "./shared/services/share/share.service";
 import { LocalStorageService } from "./shared/services/local-storage/local-storage.service";
 import { DeploymentService } from "./shared/services/deployment/deployment.service";
 import { ScreenOrientationService } from "./shared/services/screen-orientation/screen-orientation.service";
+import { SystemBarsService } from "./shared/services/system-bars/system-bars.service";
 import { TemplateMetadataService } from "./shared/components/template/services/template-metadata.service";
 import { getPaddingValuesFromShorthand } from "./shared/components/template/utils";
 import { ClipboardService } from "./shared/services/clipboard/clipboard.service";
@@ -50,6 +49,7 @@ import { CapacitorEventService } from "./shared/services/capacitor-event/capacit
 import { AuthService } from "./shared/services/auth/auth.service";
 import { SystemVariableService } from "./shared/services/system-variable/system-variable.service";
 import { RemoteFunctionService } from "./feature/remote-function/remote-function.service";
+import { AppStartupService } from "./shared/services/app-startup/app-startup.service";
 
 @Component({
   selector: "app-root",
@@ -147,13 +147,15 @@ export class AppComponent {
     private shareService: ShareService,
     private fileManagerService: FileManagerService,
     private screenOrientationService: ScreenOrientationService,
+    private systemBarsService: SystemBarsService,
     private clipboardService: ClipboardService,
     private scrollService: ScrollService,
     private toastService: ToastService,
     private capacitorEventService: CapacitorEventService,
     private authService: AuthService,
     private systemVariableService: SystemVariableService,
-    private remoteFunctionService: RemoteFunctionService
+    private remoteFunctionService: RemoteFunctionService,
+    private appStartupService: AppStartupService
   ) {
     this.initializeApp();
   }
@@ -171,7 +173,7 @@ export class AppComponent {
         await this.userMetaService.setUserMeta({ first_app_open: new Date().toISOString() });
       }
 
-      await this.handleEdgeToEdge();
+      this.refreshAndroidModalAccessibilityBounds();
 
       // Run app-specific launch tasks
 
@@ -188,6 +190,8 @@ export class AppComponent {
         }
         await SplashScreen.hide();
       }
+      // Allow deferred work to run, e.g. actions of a notification tap that opened the app
+      this.appStartupService.markComplete();
       // Show main template
       this.renderAppTemplates.set(true);
       this.scheduleReinitialisation();
@@ -344,14 +348,21 @@ export class AppComponent {
     });
   }
 
-  // On Android, handle edge-to-edge support by effectively disabling it and enforcing consistent status-bar styling
-  // Installing `@capawesome/capacitor-android-edge-to-edge-support` plugin applies insets to webview without further configuration
-  // TODO: expose options to app config, and handle edge-to-edge display
-  private async handleEdgeToEdge() {
-    if (Capacitor.getPlatform() === "android") {
-      await EdgeToEdge.setBackgroundColor({ color: "#000000" });
-      await StatusBar.setStyle({ style: Style.Dark });
-    }
+  /**
+   * Android WebView can keep a modal's accessibility bounds from the first frame of its enter
+   * animation (40px low), so UI test taps based on them (e.g. Maestro) miss. A brief layout change
+   * makes it recompute them. Debuggable builds only (`Capacitor.DEBUG`), not store releases.
+   */
+  private refreshAndroidModalAccessibilityBounds() {
+    if (Capacitor.getPlatform() !== "android" || !Capacitor.DEBUG) return;
+    document.addEventListener("ionModalDidPresent", (e) => {
+      const modal = e.target as HTMLElement;
+      const paddingBottom = modal.style.paddingBottom;
+      modal.style.paddingBottom = "1px";
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => (modal.style.paddingBottom = paddingBottom))
+      );
+    });
   }
 
   /** ensure localhost dev can see all non-user content */
