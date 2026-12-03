@@ -12,9 +12,7 @@ In order to create iOS applications, you will need to enrol in the [Apple Develo
 
 In order to run applications locally on an iOS device or simulator (Apple's term for an iOS device emulator), and submit them to the App Store, you will need XCode. [XCode](https://developer.apple.com/xcode/) is available from the Mac App Store.
 
-**XCode 26 or newer is required.** This minimum is set by Capacitor — older versions of XCode cannot build the project.
-
-**XCode 27 or newer is required to upload to the App Store from April 2027.** Apple only accepts apps built with the iOS 27 SDK from then on. Apps built with that SDK must use the UIScene life cycle, which this project adopted with the Capacitor 8 upgrade: an older version of the app built with XCode 27 will not launch on iOS 27.
+**XCode 27 or newer is required.** From April 2027, the App Store only accepts apps built with it (the iOS 27 SDK). Apps built with the iOS 27 SDK must use the UIScene life cycle, which this project adopted with the Capacitor 8 upgrade: an older version of the app built with XCode 27 will not launch on iOS 27.
 
 You will also need XCode CLI tools. These may have been installed with XCode, run `xcode-select -v` to check. If not already installed, run `xcode-select --install`. The CLI tools may need to be configured using the command `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`.
 

@@ -8,7 +8,7 @@ The main tech stack comprises of:
 
 ## Toolchain requirements
 
-These are the minimum versions required to build the app. They are set by Capacitor — see the [Capacitor environment setup docs](https://capacitorjs.com/docs/getting-started/environment-setup) for full details.
+These are the minimum versions required to build the app. Most are set by Capacitor — see the [Capacitor environment setup docs](https://capacitorjs.com/docs/getting-started/environment-setup) for full details. The Xcode version is set by the App Store.
 
 | Tool               | Minimum version         | Needed for   |
 | ------------------ | ----------------------- | ------------ |
@@ -16,15 +16,13 @@ These are the minimum versions required to build the app. They are set by Capaci
 | JDK                | 21                      | Android      |
 | Android Studio     | Otter \| 2025.2.1       | Android      |
 | Android SDK        | API 36                  | Android      |
-| Xcode              | 26                      | iOS          |
+| Xcode              | 27                      | iOS          |
 
 You do **not** need to install Gradle. The project uses the [Gradle wrapper](https://docs.gradle.org/current/userguide/gradle_wrapper.html) (`android/gradlew`), which downloads the correct version automatically.
 
-!!! warning "Xcode 26 is required for iOS"
+!!! warning "Xcode 27 is required for iOS"
 
-    Older versions of Xcode cannot build the project at all. If you build for iOS, make sure you have updated before attempting a build.
-
-    From April 2027, the App Store only accepts apps built with Xcode 27 or newer. See [Building and deploying to iOS](building-and-deploying-to-ios.md#xcode).
+    Older versions of Xcode either cannot build the project, or build apps that the App Store does not accept from April 2027. If you build for iOS, make sure you have updated before attempting a build. See [Building and deploying to iOS](building-and-deploying-to-ios.md#xcode).
 
 ## Additional Developer Prerequisites
 
