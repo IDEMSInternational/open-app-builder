@@ -26,7 +26,7 @@ import { DeploymentService } from "src/app/shared/services/deployment/deployment
 import { SettingsService } from "src/app/shared/services/settings.service";
 import { DynamicDataService } from "src/app/shared/services/dynamic-data/dynamic-data.service";
 import { TemplateTranslateService } from "src/app/shared/components/template/services/template-translate.service";
-import { IonicModule } from "@ionic/angular";
+import { Config, IonicModule, IonRouterOutlet } from "@ionic/angular";
 import { TemplatePage } from "./template.page";
 
 @Component({ selector: "scope-probe", template: "" })
@@ -313,25 +313,26 @@ describe("reactive template page scope", () => {
     cancel = false;
     await navigation.navigate(["/allowed"]);
     expect(executed).toEqual(["continue", "cancel", "continue", "cancel", "later"]);
-    expect(router.navigate).toHaveBeenCalledWith(["/allowed"]);
+    expect(router.navigate).toHaveBeenCalledWith(["/allowed"], jasmine.anything());
 
     leave.instance.condition.set(false);
     await navigation.navigate(["/disabled"]);
     expect(executed).toEqual(["continue", "cancel", "continue", "cancel", "later"]);
-    expect(router.navigate).toHaveBeenCalledWith(["/disabled"]);
+    expect(router.navigate).toHaveBeenCalledWith(["/disabled"], jasmine.anything());
     leave.destroy();
   });
 
-  it("awaits leave handlers in order and propagates errors without navigating", async () => {
+  it("runs leave handlers in order and logs a failing one without blocking navigation", async () => {
     const navigation = createPage().debugElement.injector.get(NavigationService);
     const router = TestBed.inject(Router);
+    const error = spyOn(console, "error");
     const calls: string[] = [];
     navigation.registerLeaveHandler(async () => {
       await Promise.resolve();
       calls.push("first");
       return true;
     });
-    const unregisterFailure = navigation.registerLeaveHandler(async () => {
+    navigation.registerLeaveHandler(async () => {
       calls.push("second");
       throw new Error("leave failed");
     });
@@ -340,16 +341,13 @@ describe("reactive template page scope", () => {
       return true;
     });
 
-    await expectAsync(navigation.navigate(["/blocked"])).toBeRejectedWithError("leave failed");
-    expect(calls).toEqual(["first", "second"]);
-    expect(router.navigate).not.toHaveBeenCalled();
-
-    unregisterFailure();
-    await navigation.navigate(["/allowed"]);
-    expect(router.navigate).toHaveBeenCalledOnceWith(["/allowed"]);
+    expect(await navigation.navigate(["/allowed"])).toBeUndefined();
+    expect(calls).toEqual(["first", "second", "third"]);
+    expect(error).toHaveBeenCalled();
+    expect(router.navigate).toHaveBeenCalledOnceWith(["/allowed"], jasmine.anything());
   });
 
-  it("waits for the page's leave check without routing and prevents overlapping checks", async () => {
+  it("shares a pending leave check and skips nav rows until it ends", async () => {
     const fixture = createPage();
     const navigation = fixture.debugElement.injector.get(NavigationService);
     const warning = spyOn(console, "warn");
@@ -359,17 +357,19 @@ describe("reactive template page scope", () => {
       .and.callFake(() => new Promise<boolean>((done) => (resolve = done)));
     navigation.registerLeaveHandler(handler);
 
-    const pending = fixture.componentInstance.canLeave();
-    await Promise.resolve();
-    expect(await fixture.componentInstance.canLeave()).toBeFalse();
-    await navigation.navigate(["/ignored"]);
-    expect(handler).toHaveBeenCalledTimes(1);
+    const first = fixture.componentInstance.canLeave();
+    const second = fixture.componentInstance.canLeave();
+    // Skipped rather than cancelled, so the actions after the nav row still run
+    expect(await navigation.navigate(["/ignored"])).toBeUndefined();
     expect(warning).toHaveBeenCalled();
+    expect(handler).toHaveBeenCalledTimes(1);
 
     resolve!(false);
-    expect(await pending).toBeFalse();
+    expect(await first).toBeFalse();
+    expect(await second).toBeFalse();
     handler.and.resolveTo(true);
     expect(await fixture.componentInstance.canLeave()).toBeTrue();
+    expect(handler).toHaveBeenCalledTimes(2);
     expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
   });
 
@@ -396,18 +396,151 @@ describe("reactive template page scope", () => {
     nav.instance.init();
 
     try {
-      await nav.instance.execute();
+      expect(await nav.instance.execute()).toBe("cancelled");
       expect(router.navigate).not.toHaveBeenCalled();
       expect(sessionStorage.getItem(key)).toBe("old");
 
       unregister();
-      await nav.instance.execute();
-      expect(router.navigate).toHaveBeenCalledWith(["/template/destination"]);
+      expect(await nav.instance.execute()).toBeUndefined();
+      expect(router.navigate).toHaveBeenCalledWith(["/template/destination"], jasmine.anything());
       expect(sessionStorage.getItem(key)).toBe("new");
     } finally {
       nav.destroy();
       sessionStorage.removeItem(key);
     }
+  });
+
+  it("only cancels the actions after a nav row when a leave action keeps the user on the page", async () => {
+    const page = createPage().debugElement.injector;
+    const router = TestBed.inject(Router);
+    const nav = createReactiveComponentRef(
+      REACTIVE_COMPONENT_MAP.nav,
+      TestBed.inject(EnvironmentInjector),
+      page,
+      { type: "nav", name: "nav", value: "test", _nested_name: "nav" },
+      ""
+    );
+    nav.instance.init();
+
+    try {
+      // e.g. the current page, or a navigation another one replaced
+      (router.navigate as jasmine.Spy).and.resolveTo(false);
+      expect(await nav.instance.execute()).toBeUndefined();
+      expect(router.navigate).toHaveBeenCalledTimes(1);
+
+      page.get(NavigationService).registerLeaveHandler(async () => false);
+      expect(await nav.instance.execute()).toBe("cancelled");
+      expect(router.navigate).toHaveBeenCalledTimes(1);
+    } finally {
+      nav.destroy();
+    }
+  });
+
+  it("evaluates nav parameters when the nav row runs, before leave actions", async () => {
+    const page = createPage().debugElement.injector;
+    const navigation = page.get(NavigationService);
+    const store = page.get(VariableStore);
+    const source = { type: "local" as const, name: "source" };
+    const key = "navParam_/template/destination_answer";
+    store.set(source, "before");
+    navigation.registerLeaveHandler(async () => {
+      store.set(source, "after");
+      return true;
+    });
+    const nav = createReactiveComponentRef(
+      REACTIVE_COMPONENT_MAP.nav,
+      TestBed.inject(EnvironmentInjector),
+      page,
+      {
+        type: "nav",
+        name: "nav",
+        value: "destination",
+        _nested_name: "nav",
+        rows: [
+          {
+            type: "set_variable",
+            name: "answer",
+            value: "${local.source}",
+            _nested_name: "answer",
+          },
+        ],
+      },
+      ""
+    );
+    nav.instance.init();
+
+    try {
+      await nav.instance.execute();
+      expect(sessionStorage.getItem(key)).toBe("before");
+    } finally {
+      nav.destroy();
+      sessionStorage.removeItem(key);
+    }
+  });
+
+  it("turns iOS swipe-back off while an on_leave row on the shown page can block", () => {
+    const outlet = stubRouterOutlet();
+    const fixture = createPage();
+    const page = fixture.componentInstance;
+    const leave = createReactiveComponentRef(
+      REACTIVE_COMPONENT_MAP.on_leave,
+      TestBed.inject(EnvironmentInjector),
+      fixture.debugElement.injector,
+      { type: "on_leave", name: "leave", value: "", _nested_name: "leave", rows: [] },
+      ""
+    );
+    leave.changeDetectorRef.detectChanges();
+
+    try {
+      expect(outlet.swipeGesture).toBeUndefined();
+      page.ionViewDidEnter();
+      expect(outlet.swipeGesture).toBeFalse();
+
+      leave.instance.condition.set(false);
+      fixture.detectChanges();
+      expect(outlet.swipeGesture).toBeTrue();
+      leave.instance.condition.set(true);
+      fixture.detectChanges();
+      expect(outlet.swipeGesture).toBeFalse();
+
+      page.ionViewWillLeave();
+      expect(outlet.swipeGesture).toBeTrue();
+      page.ionViewDidEnter();
+      leave.destroy();
+      expect(outlet.swipeGesture).toBeTrue();
+    } finally {
+      leave.destroy();
+      fixture.destroy();
+    }
+  });
+
+  it("lets the shown page decide iOS swipe-back when moving between pages", () => {
+    const outlet = stubRouterOutlet();
+    const [first, second, plain] = [createPage(), createPage(), createPage()];
+    const block = async () => false;
+    first.debugElement.injector.get(NavigationService).registerLeaveHandler(block);
+    const unregisterSecond = second.debugElement.injector
+      .get(NavigationService)
+      .registerLeaveHandler(block);
+
+    first.componentInstance.ionViewDidEnter();
+    expect(outlet.swipeGesture).toBeFalse();
+
+    // Ionic fires the leaving page's WillLeave before the entering page's DidEnter
+    first.componentInstance.ionViewWillLeave();
+    second.componentInstance.ionViewDidEnter();
+    expect(outlet.swipeGesture).toBeFalse();
+
+    // Back again, after which the second page is destroyed
+    second.componentInstance.ionViewWillLeave();
+    first.componentInstance.ionViewDidEnter();
+    unregisterSecond();
+    second.detectChanges();
+    expect(outlet.swipeGesture).toBeFalse();
+
+    first.componentInstance.ionViewWillLeave();
+    plain.componentInstance.ionViewDidEnter();
+    expect(outlet.swipeGesture).toBeTrue();
   });
 
   it("does not deadlock if a leave action attempts another navigation", async () => {
@@ -487,7 +620,7 @@ describe("reactive template page scope", () => {
       go.click();
       fixture.detectChanges();
       await next;
-      expect(router.navigate).toHaveBeenCalledOnceWith(["/next"]);
+      expect(router.navigate).toHaveBeenCalledOnceWith(["/next"], jasmine.anything());
 
       const closeAttempt = navigation.navigate(["/close"]);
       await waitForElement('[data-test="stay"]', () => fixture.detectChanges());
@@ -629,7 +762,7 @@ describe("reactive template page scope", () => {
           ...(wrapper !== "reference" ? ["afterGroup"] : []),
           "afterLeave",
         ]);
-        expect(router.navigate).toHaveBeenCalledOnceWith(["/leave"]);
+        expect(router.navigate).toHaveBeenCalledOnceWith(["/leave"], jasmine.anything());
       } finally {
         leave.destroy();
         fixture.destroy();
@@ -773,7 +906,10 @@ describe("reactive template page scope", () => {
 
     try {
       await navigation.navigate(["/next"]);
-      expect(TestBed.inject(Router).navigate).toHaveBeenCalledOnceWith(["/next"]);
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledOnceWith(
+        ["/next"],
+        jasmine.anything()
+      );
     } finally {
       leave.destroy();
       fixture.destroy();
@@ -785,6 +921,22 @@ function createPage() {
   const fixture = TestBed.createComponent(TemplatePage);
   fixture.detectChanges();
   return fixture;
+}
+
+/** One iOS router outlet shared by the pages created afterwards */
+function stubRouterOutlet() {
+  const outlet: { nativeEl: { mode: string }; swipeGesture?: boolean } = {
+    nativeEl: { mode: "ios" },
+  };
+  TestBed.overrideComponent(TemplatePage, {
+    add: {
+      providers: [
+        { provide: IonRouterOutlet, useValue: outlet },
+        { provide: Config, useValue: { getBoolean: (_: string, fallback: boolean) => fallback } },
+      ],
+    },
+  });
+  return outlet;
 }
 
 /** Renders a popup on the page, named `confirm` unless overridden */

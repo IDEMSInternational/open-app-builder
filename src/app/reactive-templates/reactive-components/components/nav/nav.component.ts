@@ -6,7 +6,11 @@ import {
   ValueType,
 } from "../../row-base.component";
 import { defineParameters } from "../../parameters";
-import { IAction, IActionParameter } from "src/app/reactive-templates/services/action.registry";
+import {
+  ActionExecutionResult,
+  IAction,
+  IActionParameter,
+} from "src/app/reactive-templates/services/action.registry";
 import { NavigationService } from "src/app/reactive-templates/services/navigation-service";
 
 const parameters = () => defineParameters({});
@@ -22,16 +26,24 @@ export class NavComponent
 {
   private readonly navigationService = inject(NavigationService);
 
-  public async execute(params?: IActionParameter[]): Promise<void> {
+  public async execute(params?: IActionParameter[]): Promise<ActionExecutionResult> {
     const templateName = this.evaluationService.evaluateExpression(
       this.row().value,
       this.namespace(),
       this.params.valueType.value()
     );
-    const rows = this.row().rows ?? [];
     const url = "/template/" + templateName;
+    const values = (this.row().rows ?? []).map((row) => {
+      const expression = params?.find((p) => p.name === row.name)?.value ?? row.value;
+      const value = this.evaluationService.evaluateExpression<string>(
+        expression,
+        this.namespace(),
+        row.parameter_list?.value_type as ValueType
+      );
+      return { name: row.name, value };
+    });
 
-    await this.navigationService.navigate([url], () => {
+    return this.navigationService.navigate([url], () => {
       // Only replace destination parameters once navigation has been allowed.
       Object.keys(sessionStorage).forEach((key) => {
         if (key.startsWith(navParamPrefix(url))) {
@@ -39,16 +51,9 @@ export class NavComponent
         }
       });
 
-      for (const row of rows) {
-        const expression = params?.find((p) => p.name === row.name)?.value ?? row.value;
-        const value = this.evaluationService.evaluateExpression<string>(
-          expression,
-          this.namespace(),
-          row.parameter_list?.value_type as ValueType
-        );
-
+      for (const { name, value } of values) {
         if (value) {
-          sessionStorage.setItem(`${navParamPrefix(url)}${row.name}`, value.toString());
+          sessionStorage.setItem(`${navParamPrefix(url)}${name}`, value.toString());
         }
       }
     });

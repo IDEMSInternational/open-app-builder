@@ -32,7 +32,10 @@ export class OnLeaveComponent extends RowBaseComponent<ReturnType<typeof paramet
 
   public override ngOnInit(): void {
     super.ngOnInit();
-    this.unregisterLeaveHandler = this.navigationService.registerLeaveHandler(() => this.execute());
+    this.unregisterLeaveHandler = this.navigationService.registerLeaveHandler(
+      () => this.execute(),
+      this.condition
+    );
   }
 
   public async execute(): Promise<boolean> {

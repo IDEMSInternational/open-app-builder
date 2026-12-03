@@ -34,14 +34,20 @@ Give the popup buttons with `click | emit: completed` (leave) and
 `click | emit: cancelled` (stay). Closing the popup without `completed`, including with the close
 button or backdrop, also cancels navigation. A popup that can't be shown (one that isn't rendered,
 such as a popup inside an action group, or whose condition is false) doesn't wait. Elsewhere, popup
-`execute()` resolves as soon as the popup opens. While a leave check is pending, further navigation
-attempts are ignored with a warning.
-Browser Back/Forward navigation within the app also waits for the current template page's leave
-actions through a route deactivation guard. Cancelling restores the current history entry, so Back
-can be attempted again. Browser history changes the address bar before the guard finishes, but the
-current page remains displayed until confirmation. Other router navigation does not run leave actions.
-Leaving the app itself (refreshing or closing the tab, or Back past the app's first page) does not
-run leave actions.
+`execute()` resolves as soon as the popup opens. While a leave check is pending, `nav` actions are
+skipped with a warning, and any other navigation waits for the same check. A `nav` action returns
+`cancelled` only when a leave action keeps the user on the page, so the actions after it don't run.
+Its parameters are evaluated when it runs, before the leave actions. If a leave action throws, the
+error is logged and navigation goes ahead, so a broken leave action can't keep the user on the page.
+Other router navigation away from the page also waits for the current template page's leave actions
+through a route deactivation guard: browser Back, the header's back button (including on a page
+opened directly, where it goes to the home page), the side menu, the footer and `go_to` actions.
+Cancelling restores the current history entry, so Back can be attempted again. Browser history
+changes the address bar before the guard finishes, but the current page remains displayed until
+confirmation. iOS swipe-back isn't covered, as it shows the previous page before leave actions could
+run; it's turned off while the shown page has an `on_leave` row whose condition is true.
+Leaving the app itself does not run leave actions: refreshing or closing the tab, browser Back past
+the app's first page, or a link opened outside the router (`<a href>`, `window.open`).
 These navigation hooks and the history-restoration setting only apply when `useReactiveTemplates`
 is enabled. Legacy pages bypass the guard and do not activate the reactive navigation service.
 

@@ -69,14 +69,21 @@ export class TemplatePage implements OnInit, OnDestroy {
   /** Ionic page lifecycle: cached pages stay rendered but are not shown, so track the shown one */
   ionViewDidEnter() {
     this.lifecycleService.setActivePage(this.container);
+    this.reactiveNavigation()?.setShown(true);
   }
 
   ionViewWillLeave() {
     this.lifecycleService.clearActivePage(this.container);
+    this.reactiveNavigation()?.setShown(false);
   }
 
-  public canLeave(): Promise<boolean> {
-    return this.injector.get(NavigationService).canLeave();
+  public canLeave(navigationInfo?: unknown): Promise<boolean> {
+    return this.injector.get(NavigationService).canLeave(navigationInfo);
+  }
+
+  /** Legacy pages don't create a reactive navigation service */
+  private reactiveNavigation(): NavigationService | undefined {
+    return this.useReactiveTemplates ? this.injector.get(NavigationService) : undefined;
   }
 
   public search() {

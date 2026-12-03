@@ -28,6 +28,21 @@ describe("on_leave component", () => {
     cy.location("pathname").should("eq", "/template/test_on_leave");
   });
 
+  it("waits for the popup when the header's back button leaves without history", () => {
+    // Visited directly, so the back button navigates to the home route rather than going back
+    const backButton = () => cy.get("ion-icon[name='chevron-back-outline']").closest("ion-button");
+
+    backButton().click();
+    cy.get("ion-modal").should("be.visible").contains("Are you sure that you want to leave");
+    cy.get("ion-modal").find("[data-test='cancel']").click();
+    cy.get("ion-modal").should("not.be.visible");
+    cy.location("pathname").should("eq", "/template/test_on_leave");
+
+    backButton().click();
+    cy.get("ion-modal").find("[data-test='okButton1']").click();
+    cy.location("pathname").should("not.eq", "/template/test_on_leave");
+  });
+
   it("waits for the popup on browser Back and preserves history when cancelled", () => {
     cy.visit("/template");
     cy.contains("ion-item", /^test_on_leave$/).click();
