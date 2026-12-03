@@ -1,5 +1,5 @@
 import { Component, EnvironmentInjector, inject, input, ViewContainerRef } from "@angular/core";
-import { fakeAsync, flushMicrotasks, TestBed } from "@angular/core/testing";
+import { ComponentFixture, fakeAsync, flushMicrotasks, TestBed } from "@angular/core/testing";
 import { ActivatedRoute, Router } from "@angular/router";
 import { By } from "@angular/platform-browser";
 import { FlowTypes } from "packages/data-models";
@@ -240,9 +240,9 @@ describe("reactive template page scope", () => {
     const secondNavigation = second.get(NavigationService);
     const router = TestBed.inject(Router);
     const action = spyOn(REACTIVE_COMPONENT_MAP.update.prototype, "execute").and.callFake(
-      async function () {
+      async function (): Promise<any> {
         await Promise.resolve();
-        this.onEmittedValue({ emitValue: "cancelled", emitData: undefined });
+        return "cancelled";
       }
     );
     const leave = createReactiveComponentRef(
@@ -280,13 +280,12 @@ describe("reactive template page scope", () => {
     const router = TestBed.inject(Router);
     const executed: string[] = [];
     let cancel = true;
-    spyOn(REACTIVE_COMPONENT_MAP.update.prototype, "execute").and.callFake(async function () {
-      executed.push(this.row().name);
-      this.onEmittedValue({
-        emitValue: cancel && this.row().name === "cancel" ? "cancelled" : "completed",
-        emitData: undefined,
-      });
-    });
+    spyOn(REACTIVE_COMPONENT_MAP.update.prototype, "execute").and.callFake(
+      async function (): Promise<any> {
+        executed.push(this.row().name);
+        return cancel && this.row().name === "cancel" ? "cancelled" : undefined;
+      }
+    );
     const leave = createReactiveComponentRef(
       REACTIVE_COMPONENT_MAP.on_leave,
       TestBed.inject(EnvironmentInjector),
@@ -638,33 +637,147 @@ describe("reactive template page scope", () => {
     }));
   }
 
-  it("resolves ordinary popup execution on dismissal or destruction", async () => {
-    const page = createPage().debugElement.injector;
-    const popup = createReactiveComponentRef(
+  it("only waits for a popup to close when asked to", async () => {
+    const fixture = createPage();
+    const popup = renderPopup(fixture);
+    const onEmit = jasmine.createSpy("popup event handler");
+    popup.setInput("onEmit", onEmit);
+    const wait = () => popup.instance.execute(undefined, { waitForPopups: true });
+
+    try {
+      expect(await popup.instance.execute()).toBeUndefined();
+      expect(popup.instance.isOpen()).toBeTrue();
+      popup.instance.onDidDismiss();
+
+      let settled = false;
+      const left = wait().finally(() => (settled = true));
+      await Promise.resolve();
+      expect(settled).toBeFalse();
+      popup.instance.onEmittedValue({ emitValue: "completed", emitData: undefined });
+      expect(popup.instance.isOpen()).toBeFalse();
+      popup.instance.onDidDismiss();
+      expect(await left).toBeUndefined();
+
+      const stayed = wait();
+      popup.instance.onEmittedValue({ emitValue: "cancelled", emitData: undefined });
+      expect(popup.instance.isOpen()).toBeFalse();
+      popup.instance.onDidDismiss();
+      expect(await stayed).toBe("cancelled");
+
+      const closed = wait();
+      popup.instance.dismiss();
+      popup.instance.onDidDismiss();
+      expect(await closed).toBe("cancelled");
+      expect(onEmit.calls.allArgs()).toEqual([
+        [{ emitValue: "completed", emitData: undefined }],
+        [{ emitValue: "cancelled", emitData: undefined }],
+      ]);
+
+      const destroyed = wait();
+      popup.destroy();
+      expect(await destroyed).toBe("cancelled");
+    } finally {
+      popup.destroy();
+      fixture.destroy();
+    }
+  });
+
+  it("does not wait for a popup that can't be shown", async () => {
+    const fixture = createPage();
+    const detached = createReactiveComponentRef(
       REACTIVE_COMPONENT_MAP.popup,
       TestBed.inject(EnvironmentInjector),
-      page,
-      { type: "popup", name: "popup", value: "", _nested_name: "popup" },
+      fixture.debugElement.injector,
+      { type: "popup", name: "detached", value: "", _nested_name: "detached" },
       ""
     );
-    popup.instance.init();
-    let resolved = false;
-    const execution = popup.instance.execute().then((result) => {
-      resolved = true;
-      return result;
+    detached.instance.init();
+    const hidden = renderPopup(fixture, {
+      name: "hidden",
+      _nested_name: "hidden",
+      condition: false,
     });
-    expect(popup.instance.isOpen()).toBeTrue();
-    await Promise.resolve();
-    expect(resolved).toBeFalse();
 
-    popup.instance.dismiss();
-    popup.instance.onDidDismiss();
-    expect(await execution).toBe("cancelled");
-    expect(resolved).toBeTrue();
+    try {
+      expect(await detached.instance.execute(undefined, { waitForPopups: true })).toBeUndefined();
+      expect(await hidden.instance.execute(undefined, { waitForPopups: true })).toBeUndefined();
+    } finally {
+      detached.destroy();
+      hidden.destroy();
+      fixture.destroy();
+    }
+  });
 
-    const reopened = popup.instance.execute();
-    popup.destroy();
-    expect(await reopened).toBe("cancelled");
+  it("runs the rest of an action group while its popup is open", async () => {
+    const fixture = createPage();
+    const popup = renderPopup(fixture);
+    const executed: string[] = [];
+    spyOn(REACTIVE_COMPONENT_MAP.update.prototype, "execute").and.callFake(async function () {
+      executed.push(this.row().name);
+    });
+    const group = createReactiveComponentRef(
+      REACTIVE_COMPONENT_MAP.action,
+      TestBed.inject(EnvironmentInjector),
+      fixture.debugElement.injector,
+      {
+        type: "action",
+        name: "group",
+        value: "",
+        _nested_name: "group",
+        rows: [
+          { type: "action", name: "open", value: "confirm", _nested_name: "open" },
+          { type: "update", name: "after", value: "", _nested_name: "after" },
+        ],
+      },
+      ""
+    );
+    group.instance.init();
+
+    try {
+      expect(await group.instance.execute()).toBeUndefined();
+      expect(popup.instance.isOpen()).toBeTrue();
+      expect(executed).toEqual(["after"]);
+    } finally {
+      group.destroy();
+      popup.destroy();
+      fixture.destroy();
+    }
+  });
+
+  it("does not wait for a popup inside an action group when leaving", async () => {
+    const fixture = createPage();
+    const page = fixture.debugElement.injector;
+    const navigation = page.get(NavigationService);
+    const leave = createReactiveComponentRef(
+      REACTIVE_COMPONENT_MAP.on_leave,
+      TestBed.inject(EnvironmentInjector),
+      page,
+      {
+        type: "on_leave",
+        name: "leave",
+        value: "",
+        _nested_name: "leave",
+        rows: [
+          {
+            type: "action",
+            name: "group",
+            value: "",
+            _nested_name: "group",
+            rows: [{ type: "popup", name: "inline", value: "", _nested_name: "inline" }],
+          },
+        ],
+      },
+      ""
+    );
+    leave.changeDetectorRef.detectChanges();
+
+    try {
+      await navigation.navigate(["/next"]);
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledOnceWith(["/next"]);
+    } finally {
+      leave.destroy();
+      fixture.destroy();
+    }
   });
 });
 
@@ -672,6 +785,26 @@ function createPage() {
   const fixture = TestBed.createComponent(TemplatePage);
   fixture.detectChanges();
   return fixture;
+}
+
+/** Renders a popup on the page, named `confirm` unless overridden */
+function renderPopup(
+  fixture: ComponentFixture<TemplatePage>,
+  row: Partial<FlowTypes.TemplateRow> = {}
+) {
+  const host: ScopeProbeComponent = fixture.debugElement.query(
+    By.directive(ScopeProbeComponent)
+  ).componentInstance;
+  const popup = createReactiveComponentRef(
+    REACTIVE_COMPONENT_MAP.popup,
+    TestBed.inject(EnvironmentInjector),
+    fixture.debugElement.injector,
+    { type: "popup", name: "confirm", value: "", _nested_name: "confirm", ...row },
+    ""
+  );
+  host.viewContainer.insert(popup.hostView);
+  fixture.detectChanges();
+  return popup;
 }
 
 async function waitForElement(selector: string, detectChanges: () => void): Promise<HTMLElement> {

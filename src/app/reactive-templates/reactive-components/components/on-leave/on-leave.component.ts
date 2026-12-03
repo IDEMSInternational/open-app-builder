@@ -74,21 +74,18 @@ export class OnLeaveComponent extends RowBaseComponent<ReturnType<typeof paramet
 
       const instance = componentRef.instance;
       if (isAction(instance)) {
-        let cancelled = false;
-        instance.emittedValue.subscribe((event) => {
-          if (event.emitValue === "cancelled") {
-            cancelled = true;
-          }
-        });
         instance.init();
         if (instance instanceof REACTIVE_COMPONENT_MAP.popup) {
           this.viewContainer.insert(componentRef.hostView);
           componentRef.changeDetectorRef.detectChanges();
         }
-        if (instance.condition() && (await instance.execute()) === "cancelled") {
+        if (
+          instance.condition() &&
+          (await instance.execute(undefined, { waitForPopups: true })) === "cancelled"
+        ) {
           return false;
         }
-        if (cancelled || this.destroyed) {
+        if (this.destroyed) {
           return false;
         }
       }

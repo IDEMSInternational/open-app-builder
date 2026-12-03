@@ -8,6 +8,8 @@ import {
   ActionExecutionResult,
   ActionRegistry,
   IAction,
+  IActionExecuteOptions,
+  IActionParameter,
 } from "src/app/reactive-templates/services/action.registry";
 import { NestedTemplateComponent } from "../nested-template/nested-template.component";
 
@@ -39,25 +41,36 @@ export class PopupComponent
   private readonly actionRegistry = inject(ActionRegistry);
 
   public isOpen = signal(false);
-  private closePromise?: Promise<ActionExecutionResult>;
-  private resolveClose?: (result: ActionExecutionResult) => void;
-  private confirmation?: "completed" | "cancelled";
+  /** Whether the popup is rendered in a view, so it can be shown */
+  private rendered = false;
+  private pendingClose?: {
+    result: Promise<ActionExecutionResult>;
+    resolve: (result: ActionExecutionResult) => void;
+    completed: boolean;
+  };
 
-  public execute(): Promise<ActionExecutionResult> {
-    if (!this.closePromise) {
-      this.confirmation = undefined;
-      this.closePromise = new Promise<ActionExecutionResult>((resolve) => {
-        this.resolveClose = resolve;
-      });
-    }
+  public override ngOnInit(): void {
+    super.ngOnInit();
+    this.rendered = true;
+  }
+
+  public execute(
+    params?: IActionParameter[],
+    options?: IActionExecuteOptions
+  ): Promise<ActionExecutionResult> {
     this.isOpen.set(true);
-    return this.closePromise;
+    if (!options?.waitForPopups || !this.rendered || !this.condition()) {
+      return Promise.resolve();
+    }
+    if (!this.pendingClose) {
+      let resolve!: (result: ActionExecutionResult) => void;
+      const result = new Promise<ActionExecutionResult>((r) => (resolve = r));
+      this.pendingClose = { result, resolve, completed: false };
+    }
+    return this.pendingClose.result;
   }
 
   public init(): void {
-    if (this.initialised()) {
-      return;
-    }
     super.init();
 
     this.actionRegistry.register(this);
@@ -77,15 +90,13 @@ export class PopupComponent
   public override onEmittedValue(event: RowEmitEvent) {
     super.onEmittedValue(event);
 
-    if (this.closePromise && event.emitValue === "completed") {
-      this.confirmation = "completed";
-    } else if (this.closePromise && event.emitValue === "cancelled") {
-      this.confirmation = "cancelled";
+    if (this.pendingClose && event.emitValue === "completed") {
+      this.pendingClose.completed = true;
     }
 
     if (
       ["completed", "uncompleted"].includes(event.emitValue) ||
-      (this.closePromise && event.emitValue === "cancelled")
+      (this.pendingClose && event.emitValue === "cancelled")
     ) {
       this.dismiss(event);
     }
@@ -93,28 +104,16 @@ export class PopupComponent
 
   public onDidDismiss(): void {
     this.isOpen.set(false);
-    this.finishClose();
+    this.endWait(this.pendingClose?.completed ? undefined : "cancelled");
   }
 
-  private finishClose(): void {
-    const resolve = this.resolveClose;
-    if (!resolve) {
-      return;
-    }
-    const result = this.confirmation === "completed" ? undefined : "cancelled";
-    this.resolveClose = undefined;
-    this.closePromise = undefined;
-    if (this.confirmation !== "completed" && this.confirmation !== "cancelled") {
-      this.onEmittedValue({ emitValue: "cancelled", emitData: undefined });
-    }
-    resolve(result);
+  private endWait(result: ActionExecutionResult): void {
+    this.pendingClose?.resolve(result);
+    this.pendingClose = undefined;
   }
 
   public override ngOnDestroy(): void {
-    if (this.confirmation === "completed") {
-      this.confirmation = undefined;
-    }
-    this.finishClose();
+    this.endWait("cancelled");
     if (this.actionRegistry.has(this.name()) && this.actionRegistry.get(this.name()) === this) {
       this.actionRegistry.unregister(this.name());
     }

@@ -14,6 +14,7 @@ import {
   ActionExecutionResult,
   ActionRegistry,
   IAction,
+  IActionExecuteOptions,
   IActionParameter,
   isAction,
 } from "src/app/reactive-templates/services/action.registry";
@@ -54,7 +55,10 @@ export class ActionComponent
     });
   }
 
-  public async execute(params?: IActionParameter[]): Promise<ActionExecutionResult> {
+  public async execute(
+    params?: IActionParameter[],
+    options?: IActionExecuteOptions
+  ): Promise<ActionExecutionResult> {
     if (!this.condition()) {
       return;
     }
@@ -86,7 +90,7 @@ export class ActionComponent
       if (this.actionRegistry.has(value as string)) {
         const action = this.actionRegistry.get(value as string);
         action.init();
-        return action.execute(mergedParams);
+        return action.execute(mergedParams, options);
       } else {
         console.error(`[ACTION] No action registered with name: ${value}`);
         return;
@@ -97,7 +101,7 @@ export class ActionComponent
       // Action components need to be manually initialised as ngOnInit is not called automatically
       action.init();
 
-      if (action.condition() && (await action.execute(mergedParams)) === "cancelled") {
+      if (action.condition() && (await action.execute(mergedParams, options)) === "cancelled") {
         return "cancelled";
       }
     }

@@ -25,15 +25,16 @@ system stores remain shared across pages.
 
 Each page also owns its navigation service. An `on_leave` row registers its child actions with that
 service while the row exists. When a reactive `nav` action navigates, enabled leave actions run in
-order; an action that emits `cancelled` before its `execute()` promise resolves stops navigation.
+order; an action that returns `cancelled` stops navigation.
 For a confirmation, put a `popup` directly under `on_leave`; it automatically waits for dismissal.
-An `action` child can also reference an already rendered popup. Popup execution returns `cancelled`
-on Stay, dismissal or destruction; action references, action groups and loops propagate that result,
-stopping remaining actions and loop iterations before `on_leave` cancels navigation.
+An `action` child can also reference an already rendered popup. Popups run by `on_leave` return
+`cancelled` on Stay, dismissal or destruction; action references, action groups and loops propagate
+that result, stopping remaining actions and loop iterations before `on_leave` cancels navigation.
 Give the popup buttons with `click | emit: completed` (leave) and
 `click | emit: cancelled` (stay). Closing the popup without `completed`, including with the close
-button or backdrop, also cancels navigation. All popup `execute()` calls resolve after dismissal;
-callers can choose whether to await them. While a leave check is pending, further navigation
+button or backdrop, also cancels navigation. A popup that can't be shown (one that isn't rendered,
+such as a popup inside an action group, or whose condition is false) doesn't wait. Elsewhere, popup
+`execute()` resolves as soon as the popup opens. While a leave check is pending, further navigation
 attempts are ignored with a warning.
 Browser Back/Forward navigation within the app also waits for the current template page's leave
 actions through a route deactivation guard. Cancelling restores the current history entry, so Back

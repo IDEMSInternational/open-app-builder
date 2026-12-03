@@ -14,6 +14,7 @@ import { RowListComponent } from "../../row-list.component";
 import {
   ActionExecutionResult,
   IAction,
+  IActionExecuteOptions,
   IActionParameter,
   isAction,
 } from "src/app/reactive-templates/services/action.registry";
@@ -59,7 +60,10 @@ export class LoopComponent
     return `${this.name()}.${this.getLoopIndex(item, index)}`;
   }
 
-  public async execute(params?: IActionParameter[]): Promise<ActionExecutionResult> {
+  public async execute(
+    params?: IActionParameter[],
+    options?: IActionExecuteOptions
+  ): Promise<ActionExecutionResult> {
     if (!this.condition()) {
       return;
     }
@@ -94,7 +98,7 @@ export class LoopComponent
         const instance = componentRef.instance;
         if (isAction(instance)) {
           instance.init();
-          if (instance.condition() && (await instance.execute(params)) === "cancelled") {
+          if (instance.condition() && (await instance.execute(params, options)) === "cancelled") {
             return "cancelled";
           }
         }
