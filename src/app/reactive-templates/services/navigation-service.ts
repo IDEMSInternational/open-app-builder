@@ -1,4 +1,4 @@
-import { inject, Injectable, OnDestroy, Provider } from "@angular/core";
+import { inject, Injectable, Provider } from "@angular/core";
 import { ExtraOptions, ROUTER_CONFIGURATION, Router } from "@angular/router";
 import { DeploymentService } from "src/app/shared/services/deployment/deployment.service";
 
@@ -23,38 +23,11 @@ export function provideReactiveTemplateNavigation(routerOptions: ExtraOptions): 
 }
 
 @Injectable({ providedIn: "root" })
-export class NavigationService implements OnDestroy {
+export class NavigationService {
   private leaveHandlers = new Set<() => Promise<boolean>>();
   private leaveInProgress = false;
-  private readonly beforeUnload = () => {
-    console.log("[NavigationService] beforeunload event triggered");
-    if (this.leaveInProgress) {
-      return;
-    }
-    this.leaveInProgress = true;
-    // Browsers do not wait for promises or support custom confirmation UI during unload.
-    void this.runLeaveHandlers()
-      .catch((error) => {
-        console.error("[NavigationService] Leave actions failed during beforeunload", error);
-      })
-      .finally(() => {
-        this.leaveInProgress = false;
-      });
-  };
 
   constructor(private readonly router: Router) {}
-
-  public setActive(active: boolean): void {
-    if (active) {
-      window.addEventListener("beforeunload", this.beforeUnload);
-    } else {
-      window.removeEventListener("beforeunload", this.beforeUnload);
-    }
-  }
-
-  public ngOnDestroy(): void {
-    this.setActive(false);
-  }
 
   public registerLeaveHandler(handler: () => Promise<boolean>): () => void {
     this.leaveHandlers.add(handler);

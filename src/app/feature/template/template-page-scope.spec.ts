@@ -38,29 +38,7 @@ class ScopeProbeComponent {
 }
 
 describe("reactive template page scope", () => {
-  let unload: () => boolean;
-
   beforeEach(() => {
-    // Use a separate target so Karma does not interpret the event as a test-page reload.
-    const target = new EventTarget();
-    const add = window.addEventListener.bind(window);
-    const remove = window.removeEventListener.bind(window);
-    spyOn(window, "addEventListener").and.callFake((type, listener, options) => {
-      if (type === "beforeunload") {
-        target.addEventListener(type, listener, options);
-      } else {
-        add(type, listener, options);
-      }
-    });
-    spyOn(window, "removeEventListener").and.callFake((type, listener, options) => {
-      if (type === "beforeunload") {
-        target.removeEventListener(type, listener, options);
-      } else {
-        remove(type, listener, options);
-      }
-    });
-    unload = () => target.dispatchEvent(new Event("beforeunload", { cancelable: true }));
-
     TestBed.configureTestingModule({
       declarations: [TemplatePage],
       imports: [
@@ -106,7 +84,7 @@ describe("reactive template page scope", () => {
     TestBed.overrideComponent(TemplatePage, { set: { template: "<scope-probe />" } });
   });
 
-  it("does not initialise reactive navigation or attach unload handlers for legacy pages", fakeAsync(() => {
+  it("does not initialise reactive navigation for legacy pages", () => {
     TestBed.overrideProvider(DeploymentService, {
       useValue: { config: { useReactiveTemplates: false } },
     });
@@ -118,14 +96,12 @@ describe("reactive template page scope", () => {
     });
 
     const fixture = createPage();
-    fixture.componentInstance.ionViewWillEnter();
-    unload();
-    flushMicrotasks();
+    fixture.componentInstance.ionViewDidEnter();
     fixture.componentInstance.ionViewWillLeave();
     fixture.destroy();
 
     expect(createNavigation).not.toHaveBeenCalled();
-  }));
+  });
 
   it("isolates page locals and reactive dependencies but shares global and system values", () => {
     const first = createPage().debugElement.injector;
@@ -346,103 +322,6 @@ describe("reactive template page scope", () => {
     expect(router.navigate).toHaveBeenCalledWith(["/disabled"]);
     leave.destroy();
   });
-
-  it("only runs the active page's leave actions on unload, including after returning to a cached page", fakeAsync(() => {
-    const first = createPage();
-    const second = createPage();
-    const firstNavigation = first.debugElement.injector.get(NavigationService);
-    const secondNavigation = second.debugElement.injector.get(NavigationService);
-    const firstHandler = jasmine.createSpy("first leave").and.resolveTo(true);
-    const secondHandler = jasmine.createSpy("second leave").and.resolveTo(true);
-    firstNavigation.registerLeaveHandler(firstHandler);
-    secondNavigation.registerLeaveHandler(secondHandler);
-
-    first.componentInstance.ionViewWillEnter();
-    first.componentInstance.ionViewWillLeave();
-    second.componentInstance.ionViewWillEnter();
-    expect(unload()).toBeTrue();
-    flushMicrotasks();
-    expect(firstHandler).not.toHaveBeenCalled();
-    expect(secondHandler).toHaveBeenCalledTimes(1);
-
-    second.componentInstance.ionViewWillLeave();
-    first.componentInstance.ionViewWillEnter();
-    unload();
-    flushMicrotasks();
-    expect(firstHandler).toHaveBeenCalledTimes(1);
-    expect(secondHandler).toHaveBeenCalledTimes(1);
-
-    first.destroy();
-    unload();
-    flushMicrotasks();
-    expect(firstHandler).toHaveBeenCalledTimes(1);
-    expect(secondHandler).toHaveBeenCalledTimes(1);
-    expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
-  }));
-
-  it("executes on_leave child actions during unload and does not repeat a pending leave check", fakeAsync(() => {
-    const fixture = createPage();
-    const page = fixture.debugElement.injector;
-    const navigation = page.get(NavigationService);
-    const warning = spyOn(console, "warn");
-    const action = spyOn(REACTIVE_COMPONENT_MAP.update.prototype, "execute").and.callFake(
-      async () => {
-        await navigation.navigate(["/nested"]);
-      }
-    );
-    const leave = createReactiveComponentRef(
-      REACTIVE_COMPONENT_MAP.on_leave,
-      TestBed.inject(EnvironmentInjector),
-      page,
-      {
-        type: "on_leave",
-        name: "leave",
-        value: "",
-        _nested_name: "leave",
-        rows: [{ type: "update", name: "check", value: "", _nested_name: "check" }],
-      },
-      ""
-    );
-    leave.changeDetectorRef.detectChanges();
-    fixture.componentInstance.ionViewWillEnter();
-
-    unload();
-    unload();
-    flushMicrotasks();
-    expect(action).toHaveBeenCalledTimes(1);
-    expect(warning).toHaveBeenCalled();
-    expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
-
-    void navigation.navigate(["/next"]);
-    unload();
-    flushMicrotasks();
-    expect(action).toHaveBeenCalledTimes(2);
-    expect(TestBed.inject(Router).navigate).toHaveBeenCalledOnceWith(["/next"]);
-    leave.destroy();
-  }));
-
-  it("reports unload action failures and allows a later unload attempt", fakeAsync(() => {
-    const fixture = createPage();
-    const navigation = fixture.debugElement.injector.get(NavigationService);
-    const error = new Error("unload failed");
-    const log = spyOn(console, "error");
-    const handler = jasmine.createSpy("leave").and.rejectWith(error);
-    navigation.registerLeaveHandler(handler);
-    fixture.componentInstance.ionViewWillEnter();
-
-    unload();
-    flushMicrotasks();
-    expect(log).toHaveBeenCalledOnceWith(
-      "[NavigationService] Leave actions failed during beforeunload",
-      error
-    );
-
-    handler.and.resolveTo(true);
-    unload();
-    flushMicrotasks();
-    expect(handler).toHaveBeenCalledTimes(2);
-    expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
-  }));
 
   it("awaits leave handlers in order and propagates errors without navigating", async () => {
     const navigation = createPage().debugElement.injector.get(NavigationService);
