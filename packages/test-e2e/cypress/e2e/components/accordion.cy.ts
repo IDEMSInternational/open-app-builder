@@ -42,10 +42,22 @@ describe("accordion component", () => {
     cy.getDataTest("state_loop.2.loop_state_section").should("have.class", "accordion-collapsed");
   });
 
-  it("keeps multiple sections open by default", () => {
+  it("keeps one section open by default", () => {
     cy.getDataTest("first_section").click().should("have.class", "accordion-expanded");
     cy.getDataTest("second_section").click().should("have.class", "accordion-expanded");
-    cy.getDataTest("first_section").should("have.class", "accordion-expanded");
+    cy.getDataTest("first_section").should("have.class", "accordion-collapsed");
+  });
+
+  it("keeps multiple sections open when multiple is true", () => {
+    cy.getDataTest("multiple_first_section").click().should("have.class", "accordion-expanded");
+    cy.getDataTest("multiple_second_section").click().should("have.class", "accordion-expanded");
+    cy.getDataTest("multiple_first_section").should("have.class", "accordion-expanded");
+  });
+
+  it("shows the arrow-down-circle icon by default", () => {
+    cy.getDataTest("first_section")
+      .find("ion-icon.ion-accordion-toggle-icon")
+      .should("have.prop", "name", "arrow-down-circle");
   });
 
   it("keeps only one section open when multiple is false", () => {

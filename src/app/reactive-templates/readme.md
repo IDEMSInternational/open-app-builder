@@ -159,10 +159,8 @@ Components without reactive equivalents:
 * pdf x
 * progress-path
 * qr-code
-* radio-button-grid
 * radio-group 
 * radio-list x
-* round-icon-button
 * select-text
 * shared-data
 * simple-checkbox
@@ -172,7 +170,5 @@ Components without reactive equivalents:
 * task-card
 * task-progress-bar
 * text-area
-* text-bubble
 * tile-component
 * timer
-* youtube x
