@@ -276,6 +276,7 @@ describe("Loop Component", () => {
   it("Loop is disabled in an action", () => {
     cy.getDataTest("executeDisabledLoopActionButton").click();
 
-    cy.getDataTest("actionLoop2Text").should("have.attr", "style", "display: none;");
+    // A text row whose value is unset isn't rendered
+    cy.getDataTest("actionLoop2Text").should("not.exist");
   });
 });
