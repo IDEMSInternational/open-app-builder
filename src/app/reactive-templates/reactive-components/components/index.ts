@@ -20,6 +20,7 @@ import { TextBubbleComponent } from "./text-bubble/text-bubble.component";
 import { RadioButtonGridComponent } from "./radio-button-grid/radio-button-grid.component";
 import { RoundButtonComponent } from "./round-button/round-button.component";
 import { PopupComponent } from "./popup/popup.component";
+import { ProgressBarComponent } from "./progress-bar/progress-bar.component";
 import { AccordionComponent } from "./accordion/accordion.component";
 import { AccordionSectionComponent } from "./accordion/accordion-section/accordion-section.component";
 import { ImageComponent } from "./image/image.component";
@@ -39,6 +40,7 @@ export const REACTIVE_COMPONENT_MAP = {
   loop: LoopComponent,
   lottie_animation: LottieAnimationComponent,
   popup: PopupComponent,
+  progress_bar: ProgressBarComponent,
   nav: NavComponent,
   radio_list: RadioListComponent,
   radio_button_grid: RadioButtonGridComponent,
