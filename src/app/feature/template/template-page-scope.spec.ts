@@ -12,7 +12,7 @@ import { ActionService } from "src/app/reactive-templates/services/action.servic
 import { SetGlobalActionService } from "src/app/reactive-templates/services/actions/set-global.action";
 import { DebugService } from "src/app/reactive-templates/services/debug.service";
 import { EvaluationService } from "src/app/reactive-templates/services/evaluation.service";
-import { NavigationService } from "src/app/reactive-templates/services/navigation-service";
+import { NavigationService } from "src/app/reactive-templates/services/navigation.service";
 import { RowRegistry } from "src/app/reactive-templates/services/row.registry";
 import { VariableStore } from "src/app/reactive-templates/stores/variable-store";
 import { TemplateActionRegistry } from "src/app/shared/components/template/services/instance/template-action.registry";
@@ -320,6 +320,91 @@ describe("reactive template page scope", () => {
     expect(executed).toEqual(["continue", "cancel", "continue", "cancel", "later"]);
     expect(router.navigate).toHaveBeenCalledWith(["/disabled"], jasmine.anything());
     leave.destroy();
+  });
+
+  it("waits for a set_global to save its value before the next leave action", async () => {
+    const page = createPage().debugElement.injector;
+    const navigation = page.get(NavigationService);
+    const store = page.get(VariableStore);
+    const global = { type: "global" as const, name: "page_scope_test_leaving" };
+    store.set(global, "no");
+    const executed: string[] = [];
+    spyOn(REACTIVE_COMPONENT_MAP.update.prototype, "execute").and.callFake(
+      async function (): Promise<any> {
+        executed.push(this.row().name);
+      }
+    );
+    const leave = createReactiveComponentRef(
+      REACTIVE_COMPONENT_MAP.on_leave,
+      TestBed.inject(EnvironmentInjector),
+      page,
+      {
+        type: "on_leave",
+        name: "leave",
+        value: "",
+        _nested_name: "leave",
+        rows: [
+          { type: "set_global", name: global.name, value: "yes", _nested_name: global.name },
+          {
+            type: "update",
+            name: "after",
+            value: "",
+            condition: `global.${global.name} === "yes"`,
+            _nested_name: "after",
+          },
+        ],
+      },
+      ""
+    );
+    leave.changeDetectorRef.detectChanges();
+
+    try {
+      await navigation.navigate(["/next"]);
+      expect(executed).toEqual(["after"]);
+    } finally {
+      store.set(global, undefined);
+      leave.destroy();
+    }
+  });
+
+  it("ignores an on_leave row inside an action group", async () => {
+    const page = createPage().debugElement.injector;
+    const executed: string[] = [];
+    spyOn(REACTIVE_COMPONENT_MAP.update.prototype, "execute").and.callFake(
+      async function (): Promise<any> {
+        executed.push(this.row().name);
+      }
+    );
+    const group = createReactiveComponentRef(
+      REACTIVE_COMPONENT_MAP.action,
+      TestBed.inject(EnvironmentInjector),
+      page,
+      {
+        type: "action",
+        name: "group",
+        value: "",
+        _nested_name: "group",
+        rows: [
+          {
+            type: "on_leave",
+            name: "leave",
+            value: "",
+            _nested_name: "leave",
+            rows: [{ type: "update", name: "check", value: "", _nested_name: "check" }],
+          },
+          { type: "update", name: "after", value: "", _nested_name: "after" },
+        ],
+      },
+      ""
+    );
+    group.instance.init();
+
+    try {
+      expect(await group.instance.execute()).toBeUndefined();
+      expect(executed).toEqual(["after"]);
+    } finally {
+      group.destroy();
+    }
   });
 
   it("runs leave handlers in order and logs a failing one without blocking navigation", async () => {
@@ -815,7 +900,7 @@ describe("reactive template page scope", () => {
     }
   });
 
-  it("does not wait for a popup that can't be shown", async () => {
+  it("only waits for a rendered popup, even one whose row is hidden", async () => {
     const fixture = createPage();
     const detached = createReactiveComponentRef(
       REACTIVE_COMPONENT_MAP.popup,
@@ -833,7 +918,17 @@ describe("reactive template page scope", () => {
 
     try {
       expect(await detached.instance.execute(undefined, { waitForPopups: true })).toBeUndefined();
-      expect(await hidden.instance.execute(undefined, { waitForPopups: true })).toBeUndefined();
+
+      // Ionic moves an open modal to the app root, so it shows although its row is hidden
+      let settled = false;
+      const closed = hidden.instance
+        .execute(undefined, { waitForPopups: true })
+        .finally(() => (settled = true));
+      await Promise.resolve();
+      expect(settled).toBeFalse();
+      hidden.instance.dismiss();
+      hidden.instance.onDidDismiss();
+      expect(await closed).toBe("cancelled");
     } finally {
       detached.destroy();
       hidden.destroy();

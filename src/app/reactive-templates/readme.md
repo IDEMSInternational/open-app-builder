@@ -23,33 +23,23 @@ system stores remain shared across pages.
 
 ### Leaving a page
 
-Each page also owns its navigation service. An `on_leave` row registers its child actions with that
-service while the row exists. When a reactive `nav` action navigates, enabled leave actions run in
-order; an action that returns `cancelled` stops navigation.
-For a confirmation, put a `popup` directly under `on_leave`; it automatically waits for dismissal.
-An `action` child can also reference an already rendered popup. Popups run by `on_leave` return
-`cancelled` on Stay, dismissal or destruction; action references, action groups and loops propagate
-that result, stopping remaining actions and loop iterations before `on_leave` cancels navigation.
-Give the popup buttons with `click | emit: completed` (leave) and
-`click | emit: cancelled` (stay). Closing the popup without `completed`, including with the close
-button or backdrop, also cancels navigation. A popup that can't be shown (one that isn't rendered,
-such as a popup inside an action group, or whose condition is false) doesn't wait. Elsewhere, popup
-`execute()` resolves as soon as the popup opens. While a leave check is pending, `nav` actions are
-skipped with a warning, and any other navigation waits for the same check. A `nav` action returns
-`cancelled` only when a leave action keeps the user on the page, so the actions after it don't run.
-Its parameters are evaluated when it runs, before the leave actions. If a leave action throws, the
-error is logged and navigation goes ahead, so a broken leave action can't keep the user on the page.
-Other router navigation away from the page also waits for the current template page's leave actions
-through a route deactivation guard: browser Back, the header's back button (including on a page
-opened directly, where it goes to the home page), the side menu, the footer and `go_to` actions.
-Cancelling restores the current history entry, so Back can be attempted again. Browser history
-changes the address bar before the guard finishes, but the current page remains displayed until
-confirmation. iOS swipe-back isn't covered, as it shows the previous page before leave actions could
-run; it's turned off while the shown page has an `on_leave` row whose condition is true.
-Leaving the app itself does not run leave actions: refreshing or closing the tab, browser Back past
-the app's first page, or a link opened outside the router (`<a href>`, `window.open`).
-These navigation hooks and the history-restoration setting only apply when `useReactiveTemplates`
-is enabled. Legacy pages bypass the guard and do not activate the reactive navigation service.
+An `on_leave` row runs its child actions in order when the user navigates away from the page within the app. If one of them returns `cancelled`, the user stays on the page and the rest don't run. Only the row's own condition decides whether it runs, so it also runs when a row around it is hidden.
+
+For a confirmation, put a `popup` under `on_leave` with two buttons: `click | emit: completed` to leave and `click | emit: cancelled` to stay. Closing the popup any other way (its close button, the backdrop or `emit: uncompleted`) also keeps the user on the page. An `action` child can open a popup rendered elsewhere on the page instead; that popup opens even if its own condition is false, so put any condition on the `action` row. Action references, action groups and loops pass `cancelled` on, which stops their remaining actions and loop iterations. Popups only wait like this when `on_leave` runs them; elsewhere a popup's `execute()` resolves as soon as it opens. A popup that isn't rendered, such as one inside an action group, doesn't open, so it doesn't wait.
+
+- `on_leave` works among the rows shown on a page, including those of a nested template or a loop. Inside an action group it is ignored.
+- It isn't a way to save data. Globals are saved as soon as they are set, and input rows run their `changed` actions as the user answers, so nothing waits to be saved when the user leaves. Leave actions also don't run when the app is closed or reloaded.
+- While a leave check is running, `nav` rows are skipped with a warning and the actions after them run. Otherwise a `nav` row returns `cancelled` only when a leave action keeps the user on the page, so the actions after it don't run. Its parameters are evaluated when it runs, before the leave actions.
+- If a leave action throws, the error is logged and the user can leave, so a broken leave action can't keep the user on the page.
+
+Other navigation within the app also waits for the leave actions of the page it leaves, through a route deactivation guard: browser Back, the header's back button (including on a page opened directly, where it goes to the home page), the side menu, the footer and `go_to` actions. A navigation that starts while a check is running waits for the same check. When the user stays, the current history entry is restored, so Back can be tried again. After browser Back, the address bar shows the new address until the check ends, but the page stays in view.
+
+Not covered:
+
+- iOS swipe-back shows the previous page before leave actions could run, so it is turned off while the page shown has an `on_leave` row whose condition is true, even if its actions can't keep the user on the page.
+- Leaving the app: reloading or closing the tab, browser Back past the app's first page, or a link opened outside the router (`<a href>`, `window.open`).
+
+Each template page provides its own `NavigationService`, with which its `on_leave` rows register their actions; the guard is `canLeaveReactiveTemplatePage`. A page's `nav` rows mark their navigation (the router's `info`), so the guard doesn't run that page's check again. The guard, the swipe-back setting and the router's `canceledNavigationResolution: "computed"` only apply when `useReactiveTemplates` is enabled; legacy pages skip the guard and never create the service.
 
 ## Enabling Reactive Templates
 

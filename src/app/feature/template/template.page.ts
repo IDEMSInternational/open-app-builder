@@ -15,7 +15,7 @@ import { EvaluationService } from "src/app/reactive-templates/services/evaluatio
 import { RowRegistry } from "src/app/reactive-templates/services/row.registry";
 import { ActionRegistry } from "src/app/reactive-templates/services/action.registry";
 import { ActionService } from "src/app/reactive-templates/services/action.service";
-import { NavigationService } from "src/app/reactive-templates/services/navigation-service";
+import { NavigationService } from "src/app/reactive-templates/services/navigation.service";
 
 @Component({
   selector: "plh-template-page",

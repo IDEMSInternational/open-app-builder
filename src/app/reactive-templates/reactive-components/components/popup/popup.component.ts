@@ -59,7 +59,7 @@ export class PopupComponent
     options?: IActionExecuteOptions
   ): Promise<ActionExecutionResult> {
     this.isOpen.set(true);
-    if (!options?.waitForPopups || !this.rendered || !this.condition()) {
+    if (!options?.waitForPopups || !this.rendered) {
       return Promise.resolve();
     }
     if (!this.pendingClose) {

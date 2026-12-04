@@ -12,13 +12,12 @@ import { defineParameters } from "../../parameters";
 import { createReactiveComponentRef, destroyComponentRefs } from "../../reactive-component-host";
 import { REACTIVE_COMPONENT_MAP } from "..";
 import { isAction } from "src/app/reactive-templates/services/action.registry";
-import { NavigationService } from "src/app/reactive-templates/services/navigation-service";
+import { NavigationService } from "src/app/reactive-templates/services/navigation.service";
 
 const parameters = () => defineParameters({});
 @Component({
   selector: "oab-on-leave",
   template: "",
-  styleUrls: ["./on-leave.component.scss"],
   providers: [{ provide: ROW_PARAMETERS, useFactory: parameters }],
 })
 export class OnLeaveComponent extends RowBaseComponent<ReturnType<typeof parameters>> {
@@ -33,12 +32,13 @@ export class OnLeaveComponent extends RowBaseComponent<ReturnType<typeof paramet
   public override ngOnInit(): void {
     super.ngOnInit();
     this.unregisterLeaveHandler = this.navigationService.registerLeaveHandler(
-      () => this.execute(),
+      () => this.runLeaveActions(),
       this.condition
     );
   }
 
-  public async execute(): Promise<boolean> {
+  /** Not `execute`, so action groups and loops don't run it as an action */
+  public async runLeaveActions(): Promise<boolean> {
     if (!this.condition()) {
       return true;
     }

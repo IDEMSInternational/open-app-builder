@@ -1,6 +1,6 @@
 import { NgModule } from "@angular/core";
 import { Routes, RouterModule } from "@angular/router";
-import { canLeaveReactiveTemplatePage } from "src/app/reactive-templates/services/navigation-service";
+import { canLeaveReactiveTemplatePage } from "src/app/reactive-templates/services/navigation.service";
 
 import { TemplatePage } from "./template.page";
 

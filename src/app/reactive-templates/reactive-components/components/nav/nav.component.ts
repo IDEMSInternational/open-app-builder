@@ -11,7 +11,7 @@ import {
   IAction,
   IActionParameter,
 } from "src/app/reactive-templates/services/action.registry";
-import { NavigationService } from "src/app/reactive-templates/services/navigation-service";
+import { NavigationService } from "src/app/reactive-templates/services/navigation.service";
 
 const parameters = () => defineParameters({});
 

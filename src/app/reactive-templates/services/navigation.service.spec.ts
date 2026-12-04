@@ -6,7 +6,7 @@ import {
   canLeaveReactiveTemplatePage,
   NavigationService,
   provideReactiveTemplateNavigation,
-} from "./navigation-service";
+} from "./navigation.service";
 
 describe("reactive template navigation hooks", () => {
   const routerOptions: ExtraOptions = { anchorScrolling: "enabled", useHash: false };

@@ -1,7 +1,7 @@
 import { NgModule } from "@angular/core";
 import { ExtraOptions, PreloadAllModules, RouterModule, Routes } from "@angular/router";
 import { TourComponent } from "./feature/tour/tour.component";
-import { provideReactiveTemplateNavigation } from "./reactive-templates/services/navigation-service";
+import { provideReactiveTemplateNavigation } from "./reactive-templates/services/navigation.service";
 
 /**
  * Routes required for main app features
