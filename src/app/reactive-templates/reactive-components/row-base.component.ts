@@ -36,6 +36,7 @@ import { EvaluationService } from "../services/evaluation.service";
 import { IRow, RowRegistry } from "../services/row.registry";
 import { StoreType } from "../stores/store";
 import { VariableStore } from "../stores/variable-store";
+import { ActionFilter } from "../services/action.service";
 import { TemplateMetadataService } from "src/app/shared/components/template/services/template-metadata.service";
 
 export const ROW_PARAMETERS = new InjectionToken<Parameters>("ROW_PARAMETERS");
@@ -203,10 +204,14 @@ export abstract class RowBaseComponent<TParams extends Parameters | null>
     await this.storeValue();
   }
 
-  public triggerActions(trigger: string) {
-    this.actionService.handleActions(this, trigger, this.namespace());
+  /**
+   * Run the row's actions for a trigger. `filter` chooses some of them,
+   * e.g. by their trigger arguments (`on_progress: 50`)
+   */
+  public triggerActions(trigger: string, filter: ActionFilter = () => true) {
+    this.actionService.handleActions(this, trigger, this.namespace(), filter);
     const emitActions = this.row().action_list?.filter(
-      (a) => a.trigger === trigger && a.action_id === "emit"
+      (a) => a.trigger === trigger && a.action_id === "emit" && filter(a)
     );
 
     for (const action of emitActions ?? []) {
