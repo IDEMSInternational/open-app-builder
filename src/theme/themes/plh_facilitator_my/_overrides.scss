@@ -834,7 +834,8 @@
   }
 
   // Round Button
-  ion-tab-button {
+  ion-tab-button,
+  oab-round-button .round-button {
     box-shadow: none;
     &[data-variant~="navigation"],
     &.navigation {
