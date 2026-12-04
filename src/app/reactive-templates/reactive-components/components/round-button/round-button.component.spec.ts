@@ -126,7 +126,12 @@ describe("RoundButtonComponent", () => {
 
     button().click();
 
-    expect(handleActions).toHaveBeenCalledOnceWith(fixture.componentInstance, "click", "");
+    expect(handleActions).toHaveBeenCalledOnceWith(
+      fixture.componentInstance,
+      "click",
+      "",
+      jasmine.any(Function)
+    );
     expect(parentClick).not.toHaveBeenCalled();
   });
 
