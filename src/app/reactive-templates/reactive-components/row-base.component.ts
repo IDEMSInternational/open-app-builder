@@ -29,14 +29,13 @@ export type RowEmitEvent = { emitValue: string; emitData: any };
 /** Merges component-specific params with BaseParameters, handling null (components with no params) */
 export type MergeParams<TParams> = TParams extends null ? BaseParameters : TParams & BaseParameters;
 import { NamespaceService } from "../services/namespace.service";
-import { ActionService } from "../services/action.service";
+import { ActionFilter, ActionService } from "../services/action.service";
 import { Subscription } from "rxjs";
 import { ActivatedRoute, NavigationEnd, Router } from "@angular/router";
 import { EvaluationService } from "../services/evaluation.service";
 import { IRow, RowRegistry } from "../services/row.registry";
 import { StoreType } from "../stores/store";
 import { VariableStore } from "../stores/variable-store";
-import { ActionFilter } from "../services/action.service";
 import { TemplateMetadataService } from "src/app/shared/components/template/services/template-metadata.service";
 
 export const ROW_PARAMETERS = new InjectionToken<Parameters>("ROW_PARAMETERS");
