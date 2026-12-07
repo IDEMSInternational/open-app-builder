@@ -48,6 +48,14 @@ describe("ProgressAnimation", () => {
     expect(frames.size).toBe(0);
   });
 
+  it("doesn't go below its starting value for a frame timed before it started", () => {
+    now = 100;
+    animation.play(40, 100, onEnd);
+
+    frameAt(84);
+    expect(animation.value()).toBe(40);
+  });
+
   it("moves in whole steps", () => {
     animation.play(0, 1000, onEnd);
 

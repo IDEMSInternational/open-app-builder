@@ -17,7 +17,9 @@ export class ProgressAnimation {
     this.value.set(from);
 
     const step = (now: number) => {
-      const progress = Math.min(100, from + ((now - startTime) / duration) * 100);
+      // A frame's time can be earlier than `startTime`
+      const elapsed = Math.max(0, now - startTime);
+      const progress = Math.min(100, from + (elapsed / duration) * 100);
       const rounded = Math.round(progress);
       if (rounded !== this.value()) this.value.set(rounded);
       if (progress < 100) {

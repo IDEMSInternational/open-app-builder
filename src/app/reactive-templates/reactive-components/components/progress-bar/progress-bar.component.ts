@@ -65,12 +65,16 @@ export class ProgressBarComponent
     super();
     effect(() => {
       if (!this.valueStored()) return;
+      const play = this.condition() && this.params.autoPlay.value();
       const duration = this.params.duration.value();
-      const autoPlay = this.params.autoPlay.value();
-      untracked(() => this.updateAnimation(duration, autoPlay));
+      untracked(() => this.updateAnimation(duration, play));
     });
     effect(() => {
       if (!this.valueStored()) return;
+      if (!this.condition()) {
+        this.resetProgressActions();
+        return;
+      }
       const progress = this.progress();
       untracked(() => this.triggerProgressActions(progress));
     });
@@ -86,9 +90,9 @@ export class ProgressBarComponent
     this.valueStored.set(true);
   }
 
-  /** Play while `auto_play` is set and there is a duration; otherwise keep the value reached */
-  private updateAnimation(duration: number, autoPlay: boolean) {
-    if (autoPlay && duration > 0) {
+  /** Play while shown with `auto_play` set and a duration; otherwise keep the value reached */
+  private updateAnimation(duration: number, play: boolean) {
+    if (play && duration > 0) {
       if (this.progress() < 100) {
         this.animation.play(this.progress(), duration, () => this.storeProgress(100));
       }
@@ -127,5 +131,12 @@ export class ProgressBarComponent
       this.triggerActions("on_progress", (action) => onProgress.toFire.includes(action));
     }
     if (completed.emit) this.triggerActions("completed");
+  }
+
+  /** Start afresh, so that the value next shown runs no actions */
+  private resetProgressActions() {
+    this.previousProgress = null;
+    this.handledThresholds.clear();
+    this.completedEmitted = false;
   }
 }

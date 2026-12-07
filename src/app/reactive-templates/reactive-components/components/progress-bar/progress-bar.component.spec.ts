@@ -25,6 +25,8 @@ describe("ProgressBarComponent", () => {
   let ran: string[];
   let frames: Map<number, FrameRequestCallback>;
   let now: number;
+  /** The row's condition when rendered */
+  let opensShown: boolean;
 
   async function render(
     value: any,
@@ -39,6 +41,7 @@ describe("ProgressBarComponent", () => {
       value,
       parameter_list,
       action_list,
+      condition: opensShown,
     } satisfies FlowTypes.TemplateRow);
     // Resolves once the row's value has been evaluated and stored
     const initialised = new Promise<void>((resolve) =>
@@ -56,6 +59,11 @@ describe("ProgressBarComponent", () => {
 
   async function setValue(value: any) {
     await fixture.componentInstance.setExpression(value);
+    await update();
+  }
+
+  async function setShown(shown: boolean) {
+    fixture.componentInstance.condition.set(shown);
     await update();
   }
 
@@ -77,6 +85,7 @@ describe("ProgressBarComponent", () => {
     ran = [];
     frames = new Map();
     now = 0;
+    opensShown = true;
     let nextId = 1;
     spyOn(performance, "now").and.callFake(() => now);
     spyOn(window, "requestAnimationFrame").and.callFake((callback) => {
@@ -233,6 +242,50 @@ describe("ProgressBarComponent", () => {
     await update();
     await frameAt(600);
     expect(barWidth()).toBe("80%");
+  });
+
+  it("pauses while hidden, storing the value reached, and goes on when shown", async () => {
+    await render(40, { duration: "1000", auto_play: "true" });
+    await frameAt(100);
+
+    await setShown(false);
+    await frameAt(500);
+    expect(barWidth()).toBe("50%");
+    expect(storedValue()).toBe(50);
+
+    await setShown(true);
+    await frameAt(600);
+    expect(barWidth()).toBe("60%");
+  });
+
+  it("doesn't play while it opens hidden", async () => {
+    opensShown = false;
+    await render(40, { duration: "1000", auto_play: "true" });
+    expect(frames.size).toBe(0);
+
+    await setShown(true);
+    expect(frames.size).toBe(1);
+  });
+
+  it("runs no actions while hidden, and starts afresh from the value it shows", async () => {
+    await render(30, {}, ACTIONS);
+    await setValue(60);
+    expect(ran).toEqual(["50"]);
+
+    await setShown(false);
+    await setValue(90);
+    expect(ran).toEqual(["50"]);
+
+    await setShown(true);
+    expect(ran).toEqual(["50"]);
+    await setValue(100);
+    expect(ran).toEqual(["50", "completed"]);
+
+    await setShown(false);
+    await setValue(40);
+    await setShown(true);
+    await setValue(60);
+    expect(ran).toEqual(["50", "completed", "50"]);
   });
 
   it("doesn't animate without a duration, or once at 100", async () => {
