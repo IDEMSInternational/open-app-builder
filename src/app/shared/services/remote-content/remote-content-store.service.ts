@@ -16,6 +16,8 @@ export interface IRemoteContentState {
   packs: {
     [pack: string]: { active?: IStoredContentPackVersion; pending?: IStoredContentPackVersion };
   };
+  /** Last time every pack's manifest was checked */
+  checked_at?: string;
 }
 
 /**
@@ -61,6 +63,19 @@ export class RemoteContentStoreService {
     } catch (error) {
       console.error(`[REMOTE CONTENT] Stored bundle ${pack} ${version} is not valid json`, error);
       return null;
+    }
+  }
+
+  public async writeBundle(pack: string, version: string, text: string) {
+    await this.writeText(this.getBundlePath(pack, version), text);
+  }
+
+  /** Delete every stored pack and the state */
+  public async deleteAll() {
+    try {
+      await Filesystem.rmdir({ path: this.baseFolder, directory: Directory.Data, recursive: true });
+    } catch (error) {
+      // Nothing stored
     }
   }
 
