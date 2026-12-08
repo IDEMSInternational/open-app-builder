@@ -81,3 +81,11 @@
     --live-reload=false --hmr=false`. Relaunch the app after each recompile (`adb shell am force-stop <app id>`,
     then `adb shell monkey -p <app id> 1`). Afterwards run `yarn workflow android configure` to drop the url.
     (verified 2026-11-24: debug deployment, Pixel 8 API 35)
+
+14. **Testing remote asset or content-pack downloads on a simulator without a bucket:** use the Supabase
+    provider with `config.supabase.url` set to a local mock on `http://127.0.0.1:<port>` that serves both
+    `/storage/v1/object/public/<bucket>/<path>` and `/storage/v1/object/<bucket>/<path>` with CORS (the
+    provider uses both, `supabase.remote-asset.ts`). The iOS simulator reaches it directly with no ATS change;
+    Android needs `adb reverse tcp:<port> tcp:<port>` (WebView origin `http://localhost`, cleartext allowed).
+    This runs the app's real download path with nothing uploaded. Revert the config afterwards.
+    (verified 2026-12-08: remote content packs, iOS 26.3 and Android API 37)
