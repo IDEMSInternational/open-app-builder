@@ -14,6 +14,7 @@ import { TemplateVariablesService } from "./template-variables.service";
 import { TemplateFieldService } from "./template-field.service";
 import { arrayToHashmap } from "src/app/shared/utils";
 import { SyncServiceBase } from "src/app/shared/services/syncService.base";
+import { RemoteContentService } from "src/app/shared/services/remote-content/remote-content.service";
 
 @Injectable({
   providedIn: "root",
@@ -29,7 +30,8 @@ export class TemplateService extends SyncServiceBase {
     private modalCtrl: ModalController,
     private translateService: TemplateTranslateService,
     private templateVariablesService: TemplateVariablesService,
-    private templateFieldService: TemplateFieldService
+    private templateFieldService: TemplateFieldService,
+    private remoteContentService: RemoteContentService
   ) {
     super("TemplateService");
     this.initialise();
@@ -49,6 +51,8 @@ export class TemplateService extends SyncServiceBase {
 
   private async ensurePublicServicesReady() {
     await this.ensureAsyncServicesReady([
+      // Remote content packs can replace global flows, so must be applied before globals are read
+      this.remoteContentService,
       this.dbService,
       this.translateService,
       this.templateVariablesService,

@@ -1,0 +1,110 @@
+import { IRemoteContentBundle } from "data-models";
+import {
+  compareVersions,
+  getRemoteContentSkipReason,
+  isRemoteContentBundle,
+  toContentOverlay,
+} from "./remote-content.utils";
+
+/**
+ * yarn ng test --include src/app/shared/services/remote-content/remote-content.utils.spec.ts
+ */
+describe("remote content utils", () => {
+  describe("compareVersions", () => {
+    it("compares numeric versions", () => {
+      expect(compareVersions("0.26.13", "0.26.9")).toBeGreaterThan(0);
+      expect(compareVersions("0.26.9", "0.27.0")).toBeLessThan(0);
+      expect(compareVersions("1.4.3", "1.4.3")).toEqual(0);
+    });
+
+    it("treats missing parts as 0 and allows a leading v", () => {
+      expect(compareVersions("1.4", "1.4.0")).toEqual(0);
+      expect(compareVersions("v1.5", "1.4.9")).toBeGreaterThan(0);
+    });
+
+    it("returns undefined for versions that are not numeric", () => {
+      expect(compareVersions("", "1.0.0")).toBeUndefined();
+      expect(compareVersions("1.0.0-beta", "1.0.0")).toBeUndefined();
+      expect(compareVersions("release", "1.0.0")).toBeUndefined();
+    });
+  });
+
+  describe("getRemoteContentSkipReason", () => {
+    const app = { appVersion: "0.27.0", contentVersion: "1.4.3" };
+
+    it("allows a pack with no requirements", () => {
+      expect(getRemoteContentSkipReason({ content_version: "" }, app)).toBeUndefined();
+    });
+
+    it("skips a pack that needs a newer app", () => {
+      const pack = { content_version: "1.4.3", min_app_version: "0.28.0" };
+      expect(getRemoteContentSkipReason(pack, app)).toContain("requires app version 0.28.0");
+    });
+
+    it("skips a pack with a min_app_version that cannot be compared", () => {
+      const pack = { content_version: "1.4.3", min_app_version: "next" };
+      expect(getRemoteContentSkipReason(pack, app)).toBeDefined();
+    });
+
+    it("allows a pack whose min_app_version is met", () => {
+      const pack = { content_version: "1.4.3", min_app_version: "0.27.0" };
+      expect(getRemoteContentSkipReason(pack, app)).toBeUndefined();
+    });
+
+    it("skips a pack built from content older than the bundled content", () => {
+      const pack = { content_version: "1.4.2" };
+      expect(getRemoteContentSkipReason(pack, app)).toContain("older than bundled 1.4.3");
+    });
+
+    it("allows a pack built from the same or newer content", () => {
+      expect(getRemoteContentSkipReason({ content_version: "1.4.3" }, app)).toBeUndefined();
+      expect(getRemoteContentSkipReason({ content_version: "1.5.0" }, app)).toBeUndefined();
+    });
+
+    it("allows a pack when either content version is missing or not numeric", () => {
+      const noBundledVersion = { ...app, contentVersion: "" };
+      expect(
+        getRemoteContentSkipReason({ content_version: "1.0.0" }, noBundledVersion)
+      ).toBeUndefined();
+      expect(getRemoteContentSkipReason({ content_version: "draft" }, app)).toBeUndefined();
+    });
+  });
+
+  describe("isRemoteContentBundle", () => {
+    const bundle = { pack: "pack_1", contents: {}, sheets: {}, translations: {} };
+
+    it("accepts a bundle for the named pack", () => {
+      expect(isRemoteContentBundle(bundle, "pack_1")).toBeTrue();
+    });
+
+    it("rejects a bundle for another pack, or missing fields", () => {
+      expect(isRemoteContentBundle(bundle, "pack_2")).toBeFalse();
+      expect(isRemoteContentBundle({ ...bundle, sheets: [] }, "pack_1")).toBeFalse();
+      expect(isRemoteContentBundle({ pack: "pack_1" }, "pack_1")).toBeFalse();
+      expect(isRemoteContentBundle(null, "pack_1")).toBeFalse();
+    });
+  });
+
+  describe("toContentOverlay", () => {
+    it("keeps only global flows", () => {
+      const bundle: IRemoteContentBundle = {
+        pack: "pack_1",
+        content_version: "",
+        contents: {
+          global: { g: { flow_name: "g", flow_type: "global" } },
+          template: { t: { flow_name: "t", flow_type: "template" } },
+        },
+        sheets: {
+          global: { g: { flow_name: "g", flow_type: "global", rows: [] } },
+          template: { t: { flow_name: "t", flow_type: "template", rows: [] } },
+        },
+        translations: { es: { Hello: "Hola" } },
+      };
+      const overlay = toContentOverlay(bundle, "v1");
+      expect(Object.keys(overlay.contents)).toEqual(["global"]);
+      expect(Object.keys(overlay.sheets)).toEqual(["global"]);
+      expect(overlay.version).toEqual("v1");
+      expect(overlay.translations).toEqual({ es: { Hello: "Hola" } });
+    });
+  });
+});

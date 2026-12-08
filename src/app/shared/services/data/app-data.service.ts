@@ -1,5 +1,5 @@
 import { HttpClient } from "@angular/common/http";
-import { DEFAULT_APP_LANGUAGE_CODE } from "data-models";
+import { DEFAULT_APP_LANGUAGE_CODE, IRemoteContentBundle } from "data-models";
 import { Injectable, Optional } from "@angular/core";
 import { SHEETS_CONTENT_LIST, TRANSLATIONS_CONTENT_LIST } from "src/app/data/app-data";
 import { lastValueFrom } from "rxjs";
@@ -37,19 +37,58 @@ export class AppDataService extends SyncServiceBase {
     template: {},
     tour: {},
   };
+  /** Flow data from registered content overlays, keyed like `appDataCache` */
+  private overlaySheets: Partial<IAppDataCache> = {};
+  /** Translation strings from registered content overlays, by language code */
+  private overlayTranslations: IRemoteContentBundle["translations"] = {};
 
   private initialise() {
     this.addDataListMappings();
   }
 
-  /** Load translations strings from asset json file */
+  /**
+   * Add or replace flows with those of a remote content pack. Must be called before the flows are
+   * first read, as flows already loaded elsewhere are not updated.
+   */
+  public registerContentOverlay(overlay: IContentOverlay) {
+    const { pack, version, contents, sheets, translations } = overlay;
+    for (const [type, entries] of Object.entries(contents)) {
+      const flow_type = type as FlowTypes.FlowType;
+      for (const entry of Object.values(entries)) {
+        const { flow_name } = entry;
+        const flow = sheets[flow_type]?.[flow_name];
+        if (!flow) {
+          console.warn(`[App Data] overlay ${pack} has no data for [${flow_type}] "${flow_name}"`);
+          continue;
+        }
+        this.overlaySheets[flow_type] ??= {};
+        this.overlaySheets[flow_type][flow_name] = flow;
+        this.setContentsEntry({ ...entry, flow_type, _remote: { pack, version } });
+        this.removeFlowFromCache(flow_type, flow_name);
+      }
+    }
+    this.addDataListMappings();
+    for (const [language_code, strings] of Object.entries(translations || {})) {
+      this.overlayTranslations[language_code] = {
+        ...this.overlayTranslations[language_code],
+        ...strings,
+      };
+    }
+  }
+
+  /** Load translations strings from asset json file, with any overlay strings applied */
   public async getTranslationStrings(language_code: string) {
+    const overlayStrings = this.overlayTranslations[language_code];
     const contents = this.translationContents[language_code];
     if (contents) {
       const { filename } = contents;
       const assetPath = `${APP_DATA_BASE}/translations/${filename}`;
-      const strings = await lastValueFrom(this.http.get(assetPath));
-      return strings as { [source_string: string]: string };
+      const strings = (await lastValueFrom(this.http.get(assetPath))) as {
+        [source_string: string]: string;
+      };
+      return overlayStrings ? { ...strings, ...overlayStrings } : strings;
+    } else if (overlayStrings) {
+      return { ...overlayStrings };
     } else {
       // Source language strings are authored directly in sheets, so no translation file is expected
       if (language_code !== DEFAULT_APP_LANGUAGE_CODE) {
@@ -167,12 +206,12 @@ export class AppDataService extends SyncServiceBase {
   private async loadSheetFromJson<T extends FlowTypes.FlowTypeWithData>(
     contents: FlowTypes.FlowTypeBase
   ) {
-    const { flow_type, flow_subtype, flow_name } = contents;
-    let type_path = `${flow_type}`;
-    // Reactive template deployments (beta sync) keep flows flat within each flow_type folder
-    const useSubtypeFolder = !this.deploymentService?.config.useReactiveTemplates;
-    if (flow_subtype && useSubtypeFolder) type_path += `/${flow_subtype}`;
-    const path = `${APP_DATA_BASE}/sheets/${type_path}/${flow_name}.json`;
+    const { flow_type, flow_name } = contents;
+    const overlayFlow = contents._remote && this.overlaySheets[flow_type]?.[flow_name];
+    if (overlayFlow) {
+      return JSON.parse(JSON.stringify(overlayFlow)) as T;
+    }
+    const path = `${APP_DATA_BASE}/sheets/${this.getSheetRelativePath(contents)}`;
     try {
       const data = await lastValueFrom(this.http.get(path));
       return data as T;
@@ -181,6 +220,51 @@ export class AppDataService extends SyncServiceBase {
       // if manually deleted (like test-visual-generate ci scripts)
       console.error("Failed to load sheet", flow_name);
       return { rows: [] } as T;
+    }
+  }
+
+  /** Path of a flow's json file within the sheets folder */
+  private getSheetRelativePath(contents: FlowTypes.FlowTypeBase) {
+    const { flow_type, flow_subtype, flow_name } = contents;
+    let type_path = `${flow_type}`;
+    // Reactive template deployments (beta sync) keep flows flat within each flow_type folder
+    const useSubtypeFolder = !this.deploymentService?.config.useReactiveTemplates;
+    if (flow_subtype && useSubtypeFolder) type_path += `/${flow_subtype}`;
+    return `${type_path}/${flow_name}.json`;
+  }
+
+  /**
+   * Replace a contents entry in place, or add a new one where the sync would have listed it
+   * (sorted by file path), so that flows applied in contents order keep their precedence
+   */
+  private setContentsEntry(entry: FlowTypes.FlowTypeBase) {
+    const { flow_type, flow_name } = entry;
+    const entries = this.sheetContents[flow_type];
+    if (entries[flow_name]) {
+      entries[flow_name] = entry;
+      return;
+    }
+    const entryPath = this.getSheetRelativePath(entry);
+    const sorted: { [flow_name: string]: FlowTypes.FlowTypeBase } = {};
+    let inserted = false;
+    for (const [name, existing] of Object.entries(entries)) {
+      // skip data list aliases, which are re-added by `addDataListMappings`
+      if (name !== existing.flow_name) continue;
+      if (!inserted && this.getSheetRelativePath(existing) > entryPath) {
+        sorted[flow_name] = entry;
+        inserted = true;
+      }
+      sorted[name] = existing;
+    }
+    if (!inserted) sorted[flow_name] = entry;
+    this.sheetContents[flow_type] = sorted;
+  }
+
+  private removeFlowFromCache(flow_type: FlowTypes.FlowType, flow_name: string) {
+    const cached = this.appDataCache[flow_type][flow_name];
+    delete this.appDataCache[flow_type][flow_name];
+    if (cached?.data_list_name) {
+      delete this.appDataCache[flow_type][cached.data_list_name];
     }
   }
 
@@ -205,6 +289,15 @@ export class AppDataService extends SyncServiceBase {
       }
     }
   }
+}
+
+/** Flows and translation strings of a remote content pack, applied over bundled content */
+export interface IContentOverlay extends Pick<
+  IRemoteContentBundle,
+  "contents" | "sheets" | "translations"
+> {
+  pack: string;
+  version: string;
 }
 
 export type IAppDataCache = {

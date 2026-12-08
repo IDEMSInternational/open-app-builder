@@ -90,8 +90,10 @@ export function generateRuntimeConfig(
     error_logging,
     firebase,
     git,
+    google_drive,
     name,
     remote_assets,
+    remote_content,
     remote_functions,
     shared_data,
     supabase,
@@ -111,6 +113,12 @@ export function generateRuntimeConfig(
     firebase,
     name,
     remote_assets,
+    remote_content: remote_content && {
+      ...remote_content,
+      _packs: (google_drive?.sheets_folders || [])
+        .filter((folder) => folder.remote)
+        .map((folder) => folder.name),
+    },
     remote_functions,
     shared_data,
     supabase,
