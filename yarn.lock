@@ -5664,7 +5664,7 @@ __metadata:
     "@types/mocha": ^10.0.6
     "@types/node": ^16.18.9
     chai: ^4.3.4
-    glob: ^10.5.0
+    glob: ^14.0.6
     mocha: ^10.3.0
     ts-mocha: ^10.0.0
     typescript: 5.5.4
@@ -6311,10 +6311,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@isaacs/nonrecursive-glob-match@npm:^1.0.3":
-  version: 1.0.3
-  resolution: "@isaacs/nonrecursive-glob-match@npm:1.0.3"
-  checksum: 99491d5f383d273d67899112533235eb82a1bc2662901d107cca6fec98161dfbc8cc781ab3632f8e9023821892a9a4bcc4d5a38c06e26d201c764e6f5c0d7656
+"@isaacs/nonrecursive-glob-match@npm:^1.1.0":
+  version: 1.1.0
+  resolution: "@isaacs/nonrecursive-glob-match@npm:1.1.0"
+  checksum: 6985982c2d84de5af54369b77f973a1829e5e2313749b4438445f5b23bd054d2e84763a32eccc41fd71a1b28327d489df9f5c49d0a35cce853494913d993ae18
   languageName: node
   linkType: hard
 
@@ -18494,7 +18494,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:^10.0.0, glob@npm:^10.3.10, glob@npm:^10.3.7, glob@npm:^10.4.1, glob@npm:^10.4.2, glob@npm:^10.5.0":
+"glob@npm:^10.0.0, glob@npm:^10.3.10, glob@npm:^10.3.7, glob@npm:^10.4.1, glob@npm:^10.4.2":
   version: 10.5.0
   resolution: "glob@npm:10.5.0"
   dependencies:
@@ -18526,14 +18526,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:^14.0.2":
-  version: 14.0.2
-  resolution: "glob@npm:14.0.2"
+"glob@npm:^14.0.6":
+  version: 14.0.6
+  resolution: "glob@npm:14.0.6"
   dependencies:
-    minimatch: ^11.0.0
+    minimatch: ^11.0.5
     minipass: ^7.1.3
     path-scurry: ^3.0.0
-  checksum: 609e6634e6c8ba73aaffc79aa37b137815c1623162a9996a2a90a7839ac85b5f3224c3ddd570ea0db3e623023c71f43b0f093273593411b19793bd59b840443a
+  checksum: 455163cd38c758ff11479fd8c920df5cf979f8aea12cfd60510e05cc6fbe66b2515ccd2732d8a6d575dee215ad031040f70744fa0b570641c0bc0d20f9b10325
   languageName: node
   linkType: hard
 
@@ -22974,13 +22974,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.0":
-  version: 11.0.4
-  resolution: "minimatch@npm:11.0.4"
+"minimatch@npm:^11.0.5":
+  version: 11.0.12
+  resolution: "minimatch@npm:11.0.12"
   dependencies:
-    "@isaacs/nonrecursive-glob-match": ^1.0.3
+    "@isaacs/nonrecursive-glob-match": ^1.1.0
     brace-expansion: ^5.0.12
-  checksum: 7660b2b9624653901cf9486ebb07f18531d6b6ce7726818ef803dc493d040789c38d1acecb583aba5faf08ba0037c271bcf379c7c33695f61b4f5d65a00aabca
+  checksum: dc397a400018e11790d6f32a3976416fdcb4b4d24c5fa9233ca0d9a2c3c5f4a23890c3eaaf60fec212c44182ff78295dca3fde1e10c08111edbc57df8ab44877
   languageName: node
   linkType: hard
 
@@ -27537,7 +27537,7 @@ __metadata:
     commander: ^8.3.0
     danfojs: 1.1.2
     fs-extra: ^9.0.1
-    glob: ^14.0.2
+    glob: ^14.0.6
     inquirer: ^7.3.3
     jasmine: ^3.99.0
     jasmine-spec-reporter: ^7.0.0
