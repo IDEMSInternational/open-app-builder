@@ -16,6 +16,15 @@
     --ion-safe-area-right: 0px;
   }
 }
+// Ionic pads the footer toolbar by the bottom safe area (e.g. the iOS home indicator), except while the keyboard
+// is open. Footer content subtracts it from its own bottom padding, so the two overlap rather than add up
+ion-footer.footer-toolbar-padding {
+  --footer-safe-area-bottom: var(--ion-safe-area-bottom, 0px);
+  // Ionic's iOS toolbar padding (3px) overlaps the safe area in the same way
+  ion-toolbar.ios {
+    --padding-bottom: max(0px, 3px - var(--footer-safe-area-bottom));
+  }
+}
 .app-version {
   margin-right: 8px;
   opacity: 0.5;
