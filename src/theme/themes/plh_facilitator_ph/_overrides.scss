@@ -32,7 +32,7 @@
           font-weight: var(--font-weight-bold);
           color: var(--color-surface-black) !important;
           @media (max-width: 375px) {
-            font-size: var(--font-size-text-mid-size) !important;
+            font-size: var(--font-size-text-medium) !important;
           }
           @media (max-width: 320px) {
             font-size: var(--font-size-text-small) !important;
@@ -94,7 +94,7 @@
           padding: 6px 8px;
           h1 {
             padding: 0px;
-            font-size: var(--font-size-text-mid-size) !important;
+            font-size: var(--font-size-text-medium) !important;
           }
         }
         .button-content {
@@ -141,7 +141,7 @@
         .text-wrapper {
           padding: 10px 12px !important;
           h1 {
-            font-size: var(--font-size-text-mid-size) !important;
+            font-size: var(--font-size-text-medium) !important;
             color: var(--ion-color-primary-700) !important;
           }
         }
@@ -470,7 +470,7 @@
   oab-accordion {
     ion-accordion {
       .accordion-section-title {
-        font-size: var(--font-size-text-mid-size);
+        font-size: var(--font-size-text-medium);
         font-weight: var(--font-weight-bold);
         line-height: var(--line-height-text-small);
       }
@@ -534,12 +534,12 @@
         min-width: 124px;
 
         p {
-          font-size: var(--font-size-text-mid-size);
+          font-size: var(--font-size-text-medium);
           color: var(--ion-color-gray-900);
         }
 
         li {
-          font-size: var(--font-size-text-mid-size);
+          font-size: var(--font-size-text-medium);
           color: var(--ion-color-gray-900);
         }
       }
@@ -562,7 +562,7 @@
     .wrapper .text_area {
       background: var(--color-surface-white) !important;
       border: 1px solid var(--color-outline-variant) !important;
-      font-size: var(--font-size-text-mid-size) !important;
+      font-size: var(--font-size-text-medium) !important;
       color: var(--ion-color-gray-900) !important;
       font-weight: var(--font-weight-standard) !important;
       box-shadow: none !important;
@@ -578,7 +578,7 @@
       .text-box-input {
         background: var(--color-surface-white) !important;
         border: 1px solid var(--color-outline-variant) !important;
-        font-size: var(--font-size-text-mid-size) !important;
+        font-size: var(--font-size-text-medium) !important;
         color: var(--color-surface-black) !important;
         font-weight: var(--font-weight-standard) !important;
         box-shadow: none !important;
@@ -909,7 +909,7 @@
         .item-text {
           margin-top: 0px;
           p {
-            font-size: var(--font-size-text-mid-size);
+            font-size: var(--font-size-text-medium);
             margin: 0px;
           }
         }

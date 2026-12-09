@@ -32,7 +32,7 @@
           font-weight: var(--font-weight-bold);
           color: var(--color-surface-black) !important;
           @media (max-width: 375px) {
-            font-size: var(--font-size-text-mid-size) !important;
+            font-size: var(--font-size-text-medium) !important;
           }
           @media (max-width: 320px) {
             font-size: var(--font-size-text-small) !important;
@@ -94,7 +94,7 @@
           padding: 6px 8px;
           h1 {
             padding: 0px;
-            font-size: var(--font-size-text-mid-size) !important;
+            font-size: var(--font-size-text-medium) !important;
           }
         }
         .button-content {
@@ -514,12 +514,12 @@
         min-width: 124px;
 
         p {
-          font-size: var(--font-size-text-mid-size);
+          font-size: var(--font-size-text-medium);
           color: var(--ion-color-gray-900);
         }
 
         li {
-          font-size: var(--font-size-text-mid-size);
+          font-size: var(--font-size-text-medium);
           color: var(--ion-color-gray-900);
         }
       }
