@@ -1,4 +1,5 @@
 @use "../../mixins";
+@use "../../text-size";
 
 @mixin overrides {
   // button
@@ -326,12 +327,12 @@
         min-width: 124px;
 
         p {
-          font-size: var(--font-size-text-mid-size);
+          font-size: var(--font-size-text-medium);
           color: var(--ion-color-gray-900);
         }
 
         li {
-          font-size: var(--font-size-text-mid-size);
+          font-size: var(--font-size-text-medium);
           color: var(--ion-color-gray-900);
         }
       }
@@ -365,7 +366,7 @@
       border-bottom: 1px solid var(--ion-color-primary-variant-200);
     }
     .title-wrapper[data-variant~="page_banner"] h1 {
-      font-size: var(--font-size-text-extra-large) !important;
+      font-size: var(--font-size-title-medium) !important;
     }
   }
 
@@ -398,7 +399,7 @@
         --padding-start: 16px !important;
         --padding-top: 14px;
         --padding-bottom: 14px;
-        min-height: 58px;
+        min-height: text-size.scaled(58px);
       }
     }
   }
@@ -587,7 +588,7 @@
       padding-left: 16px;
       h2 {
         font-weight: var(--font-weight-bold);
-        font-size: 28px;
+        font-size: text-size.scaled(28px);
       }
     }
     .wrapper[data-language-direction~="rtl"] {
@@ -619,7 +620,8 @@
   }
 
   // Round Button
-  ion-tab-button {
+  ion-tab-button,
+  oab-round-button .round-button {
     box-shadow: none;
     background: var(--ion-color-primary-600);
     &[data-variant~="navigation"] {
@@ -876,7 +878,7 @@
     &[data-variant~="plh_completion"] {
       .popup-container {
         min-height: 70vh;
-        padding: 0 1.4rem;
+        padding: 0 text-size.default-rem(1.4);
         .popup-content {
           background: linear-gradient(
             310deg,
