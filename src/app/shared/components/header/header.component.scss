@@ -1,5 +1,12 @@
 ion-toolbar {
   --min-height: var(--header-height);
+  // Below the status bar on iOS, the header is no taller than the standard iOS bar (44px)
+  &.ios {
+    --min-height: min(
+      var(--header-height),
+      max(44px, var(--header-height) - var(--ion-safe-area-top, 0px))
+    );
+  }
   &[data-background~="none"] {
     // Override default ionic settings to make icons and text appear as primary colour
     --ion-color-contrast: var(--ion-color-primary);
