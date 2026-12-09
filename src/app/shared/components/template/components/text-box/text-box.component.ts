@@ -1,4 +1,4 @@
-import { Component, computed, OnInit } from "@angular/core";
+import { Component, computed, linkedSignal, OnInit } from "@angular/core";
 import { defineAuthorParameterSchema, TemplateBaseComponentWithParams } from "../base";
 import { Debouncer } from "shared/src/utils/async-utils";
 
@@ -15,6 +15,8 @@ const AuthorSchema = defineAuthorParameterSchema((coerce) => ({
   style: coerce.string(""),
   /** CSS text-align value applied to the input. */
   text_align: coerce.string(""),
+  /** When true, long text and placeholders wrap onto more lines instead of being cut off. */
+  wrap: coerce.boolean(false),
 }));
 
 @Component({
@@ -30,6 +32,9 @@ export class TmplTextBoxComponent
   /** Ensure any value passed from parent is coerced to correct format */
   public inputValue = computed(() => this.coerceValue(this.value()));
 
+  /** Updated on every keystroke, as the stored value is debounced */
+  public isEmpty = linkedSignal(() => this.inputValue() === "");
+
   /** Use debouncer to reduce side-effect frequency when typing input */
   private inputDebouncer = new Debouncer(500);
 
@@ -42,6 +47,7 @@ export class TmplTextBoxComponent
   }
 
   public handleInput(v: string | number) {
+    this.isEmpty.set((v ?? "") === "");
     this.inputDebouncer.run(async () => {
       const coerced = this.coerceValue(v);
       await this.setValue(coerced, false);
@@ -63,6 +69,13 @@ export class TmplTextBoxComponent
     await this.triggerActions("changed");
   }
 
+  /** Enter closes the keyboard instead of adding a line break */
+  public handleKeydown(e: KeyboardEvent) {
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();
+    (e.target as HTMLElement).blur();
+  }
+
   private coerceValue(v: any): string | number {
     v ??= ""; // coerce null and undefined
     if (this.params().numberInput) {
@@ -72,6 +85,8 @@ export class TmplTextBoxComponent
       // If not a valid number, return the original string for debugging. Otherwise, return the number.
       return isNaN(n) ? String(v) : n;
     }
+    // A wrapping text box is a textarea, so pasted line breaks become spaces
+    if (this.params().wrap) return String(v).replace(/[\r\n]+/g, " ");
 
     return String(v);
   }

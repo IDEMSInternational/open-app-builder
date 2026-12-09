@@ -1,13 +1,43 @@
 <div class="wrapper" [class]="params().style">
-  <ion-input
-    class="text-box-input"
-    [inputmode]="params().numberInput ? 'tel' : 'text'"
-    (ionBlur)="handleBlur()"
-    (ionInput)="handleInput($event.detail.value)"
-    [value]="inputValue()"
-    [placeholder]="params().placeholder"
-    [maxlength]="params().maxLength"
-    [style.textAlign]="params().textAlign"
-    [disabled]="params().disabled"
-  ></ion-input>
+  @if (params().wrap) {
+    <div
+      class="text-box-input text-box-wrap"
+      [class.disabled]="params().disabled"
+      [style.textAlign]="params().textAlign"
+      (click)="textarea.setFocus()"
+    >
+      <ion-textarea
+        #textarea
+        [rows]="1"
+        [autoGrow]="true"
+        enterkeyhint="done"
+        [inputmode]="params().numberInput ? 'tel' : 'text'"
+        (keydown)="handleKeydown($event)"
+        (ionBlur)="handleBlur()"
+        (ionInput)="handleInput($event.detail.value)"
+        [value]="inputValue()"
+        [maxlength]="params().maxLength"
+        [disabled]="params().disabled"
+        [attr.aria-label]="params().placeholder || null"
+      ></ion-textarea>
+      <div
+        class="placeholder"
+        [class.hidden]="!isEmpty()"
+        [textContent]="params().placeholder"
+        aria-hidden="true"
+      ></div>
+    </div>
+  } @else {
+    <ion-input
+      class="text-box-input"
+      [inputmode]="params().numberInput ? 'tel' : 'text'"
+      (ionBlur)="handleBlur()"
+      (ionInput)="handleInput($event.detail.value)"
+      [value]="inputValue()"
+      [placeholder]="params().placeholder"
+      [maxlength]="params().maxLength"
+      [style.textAlign]="params().textAlign"
+      [disabled]="params().disabled"
+    ></ion-input>
+  }
 </div>
