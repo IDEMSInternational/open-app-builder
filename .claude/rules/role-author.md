@@ -136,17 +136,17 @@ becoming `click`, `_list`/`_collection` separator heuristics — are in `authori
   `prep_<id>_articles` in error.log), and a content-list row whose tab was renamed only gives a
   "No Contents: <name>" warning. Splitting a module (`_f`/`_m`, `_p1`/`_p2`) needs one tab per new ID.
   (found 2026-10-21: kids_teens_mx module restructure, 85 of 98 modules without articles)
-  - **A `@default` first row fills empty cells in the rest of the tab.** If the first row's id is `@default`,
+- **A `@default` first row fills empty cells in the rest of the tab.** If the first row's id is `@default`,
   its values are copied into every row where that cell is empty (`default.parser.ts`
   `processRowDefaultValues`). It only matters if it holds values other rows rely on; GPI Sidekick fails on an
   empty one (`appendTable` with `number[]`, doc stops after "@default"). (verified 2026-11-24: MX/PA
   `*_articles` held only `nested: FALSE`, safe to remove; `check_in`, `hp_check_in`, `hp_challenges` hold content)
-  - **A data pipe can read lists from any workbook in the deployment.** `data_pipe.parser.ts`
+- **A data pipe can read lists from any workbook in the deployment.** `data_pipe.parser.ts`
   `loadInputSources` gets every processed data list, and the pipe waits and retries if an input isn't
   processed yet, so a pipe can live in a shared workbook and build from each deployment's own list (e.g.
   `courses`). If the input doesn't exist, the output list is missing with only "Max defer limit reached"
   in error.log. (verified 2026-11-24: certificate_tracking from courses)
-  - **The "Unused Assets" report can list assets that are in use.** `AssetsSummaryReport`
+- **The "Unused Assets" report can list assets that are in use.** `AssetsSummaryReport`
   (`report/reporters/asset-summary.ts`) only counts a string cell whose whole value ends in a known asset
   extension, and never reads `config.ts`. So several paths in one cell (`a.webp; b.webp`) are flagged as
   unused (and the joined string as missing), as are assets only named in the config (app icon
@@ -214,7 +214,7 @@ becoming `click`, `_list`/`_collection` separator heuristics — are in `authori
   do not run. Use `set_field`, `set_data`, `add_data`, `go_to`, `nav_stack` etc., and keep values static,
   since they may be evaluated when the notification is created rather than when it's tapped. The variable
   holding the list must be named `…_action_list` to parse. (verified 2026-09-21)
-  - **A campaign row's `sent` actions only run at the next app start.** `handleUnprocessedNotifications`
+- **A campaign row's `sent` actions only run at the next app start.** `handleUnprocessedNotifications`
   (`local-notification.service.ts`) stamps notifications that are already due only during startup, and only
   those reach `handledTriggeredNotifications` (`campaign.service.ts`) with trigger `sent`. A tap runs only
   `click` actions. So a field set by `sent | set_field` (and a deactivation condition on it) stays unchanged
@@ -264,7 +264,7 @@ becoming `click`, `_list`/`_collection` separator heuristics — are in `authori
   plain values (`TRUE`, `0`) are not, so `set_local` on those sticks. To latch a formula, add a plain
   variable (`x_latched: FALSE`), `set_local` that, and read it in the formula (`… || @local.x_latched`).
   (verified 2026-11-24: onboarding_loading `ask_po`, question bars swapped for the plain bars)
-  
+
 ### Loops and `data_items`
 
 - **`SyntaxError: Mismatched Bracket: }` with `{@items[0}].…` in the console = a `data_items` row matched
@@ -384,7 +384,7 @@ becoming `click`, `_list`/`_collection` separator heuristics — are in `authori
   `--text-px` (`src/theme/_text-size.scss`), but a `style_list` value is applied as written. Use a theme size
   (`font-size: var(--font-size-text-small)`) or `calc(15 * var(--text-px))`, and the same for `line-height`.
   (found 2026-11-30: MX `no_more_reprints` `title_2` and 4 more rows)
-  - **A display group's `style_list` is applied twice: to the row's outer element and to its inner wrapper.**
+- **A display group's `style_list` is applied twice: to the row's outer element and to its inner wrapper.**
   `TemplateComponent.setStyleList` (`template-component.ts`) styles the host and `display-group.component.html`
   styles `.display-group-wrapper`, so padding, margin and box-shadow count twice (a card inside a card).
   For `sticky` groups the host is the placeholder left in the page: only `background`/`border` are

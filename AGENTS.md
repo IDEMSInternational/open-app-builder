@@ -109,6 +109,10 @@ More: `.claude/rules/local-dev.md`.
   when asked. A human on the team reviews and merges the running PR; the assistant never approves or merges it.
 - **Entry format:** one bullet, wrapped at ~110 characters, in this order:
   `**<symptom or rule, in bold>.** <cause, citing file/function> <fix or workaround> (verified|found YYYY-MM-DD: <example>)`.
+  The bullet starts at column 0, continuation lines are indented two spaces, and a blank line (no spaces)
+  comes before each heading. Pasting after an indented line (e.g. in GitHub's editor) keeps that indent and
+  turns the entry into a sub-point of the one above. Before committing, check that
+  `grep -nE '^ +- \*\*|^[[:space:]]+$' <file>` prints nothing.
 - **Don't store facts that go stale on their own.** Cite files and function names, not line numbers (`path:line`
   links are fine in answers, not in these notes). Don't record whether a PR or issue is open or merged; link it
   and check its state live with `gh`. When a documented bug is fixed, update or remove its entry.
