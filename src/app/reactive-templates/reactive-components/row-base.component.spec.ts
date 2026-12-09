@@ -32,7 +32,7 @@ describe("RowBaseComponent", () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: ActionService, useValue: {} },
+        { provide: ActionService, useValue: { handleActions: jasmine.createSpy("handleActions") } },
         { provide: TemplateMetadataService, useValue: { templateName: () => "" } },
       ],
     });
@@ -59,5 +59,28 @@ describe("RowBaseComponent", () => {
 
     expect(params.placeholder.value()).toBe("Type here");
     expect(params.showCloseButton.value()).toBeFalse();
+  });
+
+  it("runs only the actions that a filter chooses, including emits", () => {
+    const actions: FlowTypes.TemplateRowAction[] = [
+      { trigger: "on_progress", trigger_args: ["50"], action_id: "emit", args: ["half"] },
+      { trigger: "on_progress", trigger_args: ["100"], action_id: "emit", args: ["full"] },
+    ];
+    const fixture = TestBed.createComponent(TestRowComponent);
+    fixture.componentRef.setInput("row", { type: "test", name: "test_row", action_list: actions });
+    const emitted: string[] = [];
+    fixture.componentRef.setInput("onEmit", (event) => emitted.push(event.emitValue));
+    fixture.detectChanges();
+    const filter = (action: FlowTypes.TemplateRowAction) => action.trigger_args?.[0] === "50";
+
+    fixture.componentInstance.triggerActions("on_progress", filter);
+
+    expect(emitted).toEqual(["half"]);
+    expect(TestBed.inject(ActionService).handleActions).toHaveBeenCalledWith(
+      fixture.componentInstance,
+      "on_progress",
+      "",
+      filter
+    );
   });
 });
