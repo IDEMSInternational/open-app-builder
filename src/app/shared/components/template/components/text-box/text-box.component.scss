@@ -12,4 +12,49 @@
     --padding-end: var(--small-padding);
     --padding-start: var(--small-padding);
   }
+
+  // The textarea and the placeholder share one grid cell, so the box fits whichever is taller
+  .text-box-input.text-box-wrap {
+    display: grid;
+    align-content: center;
+    box-sizing: border-box;
+    height: auto;
+    cursor: text;
+    > * {
+      grid-area: 1 / 1;
+    }
+    &.disabled {
+      opacity: 0.38;
+      cursor: default;
+    }
+    ion-textarea {
+      min-height: 0;
+      opacity: 1;
+      --padding-top: inherit;
+      --padding-bottom: inherit;
+      --padding-start: inherit;
+      --padding-end: inherit;
+    }
+  }
+}
+
+// Low specificity so that theme values win
+:where(.text-box-wrap) {
+  min-height: var(--text-box-height);
+  --padding-top: 8px;
+  --padding-bottom: 8px;
+}
+
+.placeholder {
+  padding-block: var(--padding-top) var(--padding-bottom);
+  padding-inline: var(--padding-start) var(--padding-end);
+  font-family: var(--ion-font-family, inherit);
+  line-height: normal;
+  white-space: pre-wrap;
+  word-break: break-word;
+  opacity: var(--ion-placeholder-opacity, 0.6);
+  pointer-events: none;
+  &.hidden {
+    visibility: hidden;
+  }
 }

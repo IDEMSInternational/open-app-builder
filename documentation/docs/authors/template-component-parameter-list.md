@@ -488,6 +488,13 @@ value_1: false - (default)
 description: placeholder is not prioritised
 value_2: true
 description: placeholder is prioritised
+#### Parameter 6
+Parameter Name: wrap
+##### Values and descriptions
+value_1: false - (default)
+description: single line; text and placeholder that don't fit are cut off
+value_2: true
+description: text and placeholder wrap onto more lines, and the box grows to fit them (useful for long placeholders and large text sizes). Enter closes the keyboard rather than adding a line break
 
 ## TileComponent - TmplTileComponent 
 ### Type 

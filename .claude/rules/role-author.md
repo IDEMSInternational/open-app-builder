@@ -91,6 +91,7 @@ Docs to point authors at: `documentation/docs/authors/` (quickstart, `actions.md
 | Date condition still true after its field is reset to `false` | `new Date(false)` is 1 Jan 1970 | below: Variables |
 | Button `variant`/colour has no visible effect | unknown variant, or theme's `information` style wins | below: Layout |
 | Text stays small when the phone's text size is larger | px size in `style_list` | below: Layout |
+| Text box placeholder or answer cut off at the end of the line | `text_box` is one line without `wrap: true` | below: Layout |
 | Loop condition/toggle true for every item, only with text values | `@fields.@item.x == @item.y` compares unquoted text | below: Loops |
 | A counter jumps or a sum looks like "011" | `+` on a `set_local`/`set_field` value that is text | below: Variables |
 | Character in a speech bubble faces the wrong way | text_bubble mirrors right-side speakers | below: Layout |
@@ -364,6 +365,10 @@ becoming `click`, `_list`/`_collection` separator heuristics — are in `authori
   `--text-px` (`src/theme/_text-size.scss`), but a `style_list` value is applied as written. Use a theme size
   (`font-size: var(--font-size-text-small)`) or `calc(15 * var(--text-px))`, and the same for `line-height`.
   (found 2026-11-30: MX `no_more_reprints` `title_2` and 4 more rows)
+- **A `text_box` is one line, so a long placeholder or answer is cut off at the end of the box**, most often at
+  large text sizes. Add `wrap: true` to its `parameter_list`: the text and placeholder then wrap and the box
+  grows to fit them (`text-box.component.html`). Enter then closes the keyboard instead of adding a line
+  break, and pasted line breaks become spaces. (verified 2026-12-09: debug scratch template, MX theme at 200%)
 
 ### Translations
 
