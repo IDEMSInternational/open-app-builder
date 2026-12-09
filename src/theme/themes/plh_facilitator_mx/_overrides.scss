@@ -1,4 +1,5 @@
 @use "../../mixins";
+@use "../../text-size";
 
 @mixin overrides {
   // Text
@@ -563,7 +564,7 @@
         --padding-start: 16px !important;
         --padding-top: 14px;
         --padding-bottom: 14px;
-        min-height: 58px;
+        min-height: text-size.scaled(58px);
       }
     }
   }
@@ -830,7 +831,7 @@
       padding-left: 16px;
       h2 {
         font-weight: var(--font-weight-bold);
-        font-size: 28px;
+        font-size: text-size.scaled(28px);
       }
     }
     .wrapper[data-language-direction~="rtl"] {
@@ -949,7 +950,7 @@
     &[data-variant~="plh_completion"] {
       .popup-container {
         min-height: 70vh;
-        padding: 0 1.4rem;
+        padding: 0 text-size.default-rem(1.4);
         .popup-content {
           background: linear-gradient(
             310deg,
