@@ -333,6 +333,12 @@ becoming `click`, `_list`/`_collection` separator heuristics — are in `authori
 
 ### Layout and components
 
+- **Prefer `parameter_list` over `style_list`; if you must use `style_list`, use theme variables.** A
+  `style_list` value is applied inline as written (`display-group.component.html`), so hex colours and px
+  sizes ignore the theme (other deployments, dark mode) and the device text size. Use a component parameter
+  where one exists (`style: column`, button `style:`), else `var(--ion-color-primary)`,
+  `var(--regular-padding)`/`--small-margin`…, `var(--font-size-text-small)` (`src/theme/variables.scss`).
+  (agreed 2026-12-09)
 - **Layout settings can be changed for a single page.** In the workbook's `contents` tab, a page's
   `parameter_list` can set any app-config value for that page only: `app_config.APP_FOOTER_DEFAULTS.template:
   false;` hides the footer there, and `app_config.APP_FOOTER_DEFAULTS.template: footer;` shows it when the
