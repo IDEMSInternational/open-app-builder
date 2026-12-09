@@ -89,6 +89,7 @@ Docs to point authors at: `documentation/docs/authors/` (quickstart, `actions.md
 | One of two scheduled notifications never arrives | same campaign row in two `campaign_list` schedules | below: Variables |
 | Date condition still true after its field is reset to `false` | `new Date(false)` is 1 Jan 1970 | below: Variables |
 | Button `variant`/colour has no visible effect | unknown variant, or theme's `information` style wins | below: Layout |
+| Text stays small when the phone's text size is larger | px size in `style_list` | below: Layout |
 | Loop condition/toggle true for every item, only with text values | `@fields.@item.x == @item.y` compares unquoted text | below: Loops |
 | A counter jumps or a sum looks like "011" | `+` on a `set_local`/`set_field` value that is text | below: Variables |
 
@@ -330,6 +331,10 @@ becoming `click`, `_list`/`_collection` separator heuristics — are in `authori
   colours with higher specificity (`themes/plh_kids_teens/_overrides.scss`). To change the colour, set
   `style:` instead, e.g. `style: navigation` (primary-variant, bright turquoise in MX). (verified 2026-11-05:
   V3 debug_complete_course)
+- **A px `font-size` in `style_list` doesn't grow with the device text size.** App text sizes are multiples of
+  `--text-px` (`src/theme/_text-size.scss`), but a `style_list` value is applied as written. Use a theme size
+  (`font-size: var(--font-size-text-small)`) or `calc(15 * var(--text-px))`, and the same for `line-height`.
+  (found 2026-11-30: MX `no_more_reprints` `title_2` and 4 more rows)
 
 ### Translations
 
