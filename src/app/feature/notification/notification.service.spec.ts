@@ -18,6 +18,7 @@ import { CapacitorEventService } from "src/app/shared/services/capacitor-event/c
 import { MockCapacitorEventService } from "src/app/shared/services/capacitor-event/capacitor-event.mock.spec";
 import { TemplateActionRegistry } from "src/app/shared/components/template/services/instance/template-action.registry";
 import { SystemVariableService } from "src/app/shared/services/system-variable/system-variable.service";
+import { AppStartupService } from "src/app/shared/services/app-startup/app-startup.service";
 
 /**
  * Mock methods designed to replace native calls to capacitor api
@@ -124,6 +125,9 @@ describe("NotificationService", () => {
 
     service = TestBed.inject(NotificationService);
 
+    // Most tests assume app startup has finished, so notification actions run straight away
+    TestBed.inject(AppStartupService).markComplete();
+
     // Replace localnotification api with mock
     service["api"] = new MockCapacitorLocalNotifications() as any as LocalNotificationsPlugin;
 
@@ -140,6 +144,23 @@ describe("NotificationService", () => {
     expect(mockSystemVariableService.set).toHaveBeenCalledWith(
       "NOTIFICATION_PERMISSION_STATUS",
       "granted"
+    );
+  });
+
+  it("should update permission status system variable after permission request", async () => {
+    const checkPermissionsSpy = spyOn(service["api"], "checkPermissions").and.resolveTo({
+      display: "prompt" as PermissionState,
+    });
+    // Android only returns granted/denied from request, so status should come from re-check
+    spyOn(service["api"], "requestPermissions").and.callFake(async () => {
+      checkPermissionsSpy.and.resolveTo({ display: "prompt-with-rationale" as PermissionState });
+      return { display: "denied" as PermissionState };
+    });
+    const status = await service.requestPermission();
+    expect(status).toEqual("prompt-with-rationale");
+    expect(mockSystemVariableService.set).toHaveBeenCalledWith(
+      "NOTIFICATION_PERMISSION_STATUS",
+      "prompt-with-rationale"
     );
   });
 
@@ -295,18 +316,32 @@ describe("NotificationService", () => {
   });
 
   describe("cancelAll", () => {
-    it("should cancel all notifications", async () => {
-      const pendingNotifications = [{ id: 1 }, { id: 2 }];
+    const actionNotification = { id: 1, extra: { source: "action", id: "action_notification" } };
+    const campaignNotification = { id: 2, extra: { campaign_id: "campaign_1", row_id: "row_1" } };
+
+    it("should cancel all notifications booked by the notification action", async () => {
       spyOn(service["api"], "getPending").and.resolveTo({
-        notifications: pendingNotifications as any,
+        notifications: [actionNotification, campaignNotification] as any,
       });
       const cancelSpy = spyOn(service["api"], "cancel").and.resolveTo();
 
       await service.cancelAll();
 
-      expect(cancelSpy).toHaveBeenCalledWith({
-        notifications: pendingNotifications,
+      expect(cancelSpy).toHaveBeenCalledOnceWith({
+        notifications: [actionNotification] as any,
       });
+      expect(mockDynamicDataService.resetFlow).toHaveBeenCalledWith("data_list", "_notifications");
+    });
+
+    it("should not cancel notifications booked by other sources (e.g. campaigns)", async () => {
+      spyOn(service["api"], "getPending").and.resolveTo({
+        notifications: [campaignNotification] as any,
+      });
+      const cancelSpy = spyOn(service["api"], "cancel").and.resolveTo();
+
+      await service.cancelAll();
+
+      expect(cancelSpy).not.toHaveBeenCalled();
       expect(mockDynamicDataService.resetFlow).toHaveBeenCalledWith("data_list", "_notifications");
     });
   });
@@ -323,19 +358,40 @@ describe("NotificationService", () => {
       await service.scheduleNotification(validNotification);
       expect(consoleWarnSpy).toHaveBeenCalledOnceWith(
         "[Notification]",
-        "denied by user permission",
+        "permission not granted (status: denied)",
+        "cannot create"
+      );
+      expect(scheduleSpy).not.toHaveBeenCalled();
+    });
+
+    it("should reject scheduling when permission request not granted", async () => {
+      const consoleWarnSpy = spyOn(console, "warn");
+      spyOn(service["api"], "checkPermissions").and.resolveTo({
+        display: "prompt-with-rationale" as PermissionState,
+      });
+      spyOn(service["api"], "requestPermissions").and.resolveTo({
+        display: "denied" as PermissionState,
+      });
+      await service.scheduleNotification(validNotification);
+      expect(consoleWarnSpy).toHaveBeenCalledOnceWith(
+        "[Notification]",
+        "permission not granted (status: prompt-with-rationale)",
         "cannot create"
       );
       expect(scheduleSpy).not.toHaveBeenCalled();
     });
 
     it("should request permission when not granted and proceed if granted", async () => {
-      spyOn(service["api"], "checkPermissions").and.resolveTo({
+      const checkPermissionsSpy = spyOn(service["api"], "checkPermissions").and.resolveTo({
         display: "prompt" as PermissionState,
       });
-      const requestPermissionsSpy = spyOn(service["api"], "requestPermissions").and.resolveTo({
-        display: "granted" as PermissionState,
-      });
+      // Permission status re-checked after request, so update check result once granted
+      const requestPermissionsSpy = spyOn(service["api"], "requestPermissions").and.callFake(
+        async () => {
+          checkPermissionsSpy.and.resolveTo({ display: "granted" as PermissionState });
+          return { display: "granted" as PermissionState };
+        }
+      );
 
       const notification: INotification = {
         id: "test",
@@ -439,6 +495,23 @@ describe("NotificationService", () => {
       } as INotificationInternal);
       expect(mockTemplateActionRegistry.trigger).toHaveBeenCalledOnceWith(action_list[0]);
     });
+    it("should wait for app startup to finish before triggering actions", async () => {
+      // e.g. a notification tap that opened the app
+      const appStartupService = new AppStartupService();
+      service["appStartupService"] = appStartupService;
+      const notification = { ...validNotification, action_list };
+      mockDynamicDataService.query$.and.returnValue(of([notification]));
+
+      const handled = service["handleNotificationInteracted"]("tap", {
+        extra: { id: notification.id },
+      } as INotificationInternal);
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(mockTemplateActionRegistry.trigger).not.toHaveBeenCalled();
+
+      appStartupService.markComplete();
+      await handled;
+      expect(mockTemplateActionRegistry.trigger).toHaveBeenCalledOnceWith(action_list[1]);
+    });
     it("should triggers actions when interacted", async () => {
       const notification = { ...validNotification, action_list };
       await service.scheduleNotification(notification);
@@ -461,6 +534,23 @@ describe("NotificationService", () => {
       await service["checkIgnoredNotifications"]();
       expect(mockTemplateActionRegistry.trigger).toHaveBeenCalledOnceWith(action_list[0]);
     });
+    it("should only trigger actions once when ignored checks overlap", async () => {
+      const pastDate = new Date(Date.now() - 60000).toISOString();
+      const dbNotification: IDBNotification = {
+        ...validNotification,
+        schedule_at: pastDate,
+        action_list,
+        status: "pending",
+        _internal_id: 12345,
+      };
+      // Return fresh copy each query, as db would before either check has written updates
+      mockDynamicDataService.query$.and.callFake(() => of([{ ...dbNotification }]) as any);
+      await Promise.all([
+        service["checkIgnoredNotifications"](),
+        service["checkIgnoredNotifications"](),
+      ]);
+      expect(mockTemplateActionRegistry.trigger).toHaveBeenCalledOnceWith(action_list[0]);
+    });
   });
 
   describe("generateInternalNotification", () => {
@@ -477,7 +567,7 @@ describe("NotificationService", () => {
           jasmine.objectContaining({
             title: "Test Title",
             body: "Test Text",
-            schedule: { at: jasmine.any(Date) },
+            schedule: { at: jasmine.any(Date), allowWhileIdle: true },
             id: jasmine.any(Number),
             extra: { id: "test-notification", source: "action" },
           }),

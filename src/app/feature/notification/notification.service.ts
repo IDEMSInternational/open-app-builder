@@ -6,13 +6,20 @@ import { firstValueFrom } from "rxjs";
 import { AppConfigService } from "src/app/shared/services/app-config/app-config.service";
 import { DynamicDataService } from "src/app/shared/services/dynamic-data/dynamic-data.service";
 import { LocalStorageService } from "src/app/shared/services/local-storage/local-storage.service";
-import { IDBNotification, INotification, INotificationInternal } from "./notification.types";
+import {
+  IDBNotification,
+  INotification,
+  INotificationInternal,
+  isActionNotification,
+  NOTIFICATION_SOURCE_ACTION,
+} from "./notification.types";
 import { App } from "@capacitor/app";
 import { CapacitorEventService } from "src/app/shared/services/capacitor-event/capacitor-event.service";
 import { _wait } from "packages/shared/src/utils/async-utils";
 import { NotificationActionFactory } from "./notification.actions";
 import { TemplateActionRegistry } from "src/app/shared/components/template/services/instance/template-action.registry";
 import { SystemVariableService } from "src/app/shared/services/system-variable/system-variable.service";
+import { AppStartupService } from "src/app/shared/services/app-startup/app-startup.service";
 
 // Notification ids must be integer +/- 2^31-1 as per capacitor docs
 const NOTIFICATION_ID_MAX = 2147483647;
@@ -22,6 +29,11 @@ type IPermissionStatus = PermissionState | "unsupported";
 @Injectable({ providedIn: "root" })
 export class NotificationService {
   private permissionStatus = signal<IPermissionStatus | undefined>(undefined);
+  /** Readonly permission status, e.g. for display in debug pages */
+  public readonly status = this.permissionStatus.asReadonly();
+
+  /** Track any in-progress check for ignored notifications */
+  private checkIgnoredInProgress?: Promise<void>;
 
   /** Hack - proxy to native LocalNotification api for easier test mocking */
   private api = LocalNotifications;
@@ -31,7 +43,8 @@ export class NotificationService {
     private dynamicDataService: DynamicDataService,
     private capacitorEventService: CapacitorEventService,
     private actionRegistry: TemplateActionRegistry,
-    private systemVariableService: SystemVariableService
+    private systemVariableService: SystemVariableService,
+    private appStartupService: AppStartupService
   ) {
     // Register action handlers
     const { notification } = new NotificationActionFactory(this);
@@ -53,9 +66,11 @@ export class NotificationService {
   }
 
   public async requestPermission() {
-    const { display } = await this.api.requestPermissions();
-    this.permissionStatus.set(display);
-    return display;
+    await this.api.requestPermissions();
+    // Re-check rather than use request result, as android request only returns granted/denied
+    // (not prompt-with-rationale), and ensure system variable reflects updated status
+    await this.checkPermissions();
+    return this.permissionStatus();
   }
 
   public async scheduleNotification(notification: INotification) {
@@ -108,10 +123,12 @@ export class NotificationService {
     }
   }
 
+  /** Cancel all notifications booked by this service. Campaign notifications are not affected */
   public async cancelAll() {
     const { notifications } = await this.api.getPending();
-    if (notifications.length > 0) {
-      await this.api.cancel({ notifications });
+    const actionNotifications = notifications.filter((n) => isActionNotification(n));
+    if (actionNotifications.length > 0) {
+      await this.api.cancel({ notifications: actionNotifications });
     }
     await this.dynamicDataService.resetFlow("data_list", "_notifications");
   }
@@ -125,10 +142,11 @@ export class NotificationService {
     const internalNotification: INotificationInternal = {
       title,
       body: text,
-      schedule: { at: new Date(schedule_at) },
+      // let Android deliver while the device is idle, not only once it next wakes
+      schedule: { at: new Date(schedule_at), allowWhileIdle: true },
       // replace string id with randomly generated integer and store original id in extra
       id: internalId,
-      extra: { id, source: "action" },
+      extra: { id, source: NOTIFICATION_SOURCE_ACTION },
     };
     return internalNotification;
   }
@@ -144,7 +162,33 @@ export class NotificationService {
     return null;
   }
 
-  private async checkPermissions() {
+  /** Live list of all notifications scheduled by this service (the `_notifications` data list) */
+  public listNotifications$() {
+    return this.dynamicDataService.query$<IDBNotification>("data_list", "_notifications");
+  }
+
+  /**
+   * List every notification pending on the device, whichever service scheduled it
+   * (e.g. this service or the legacy service used by campaigns)
+   */
+  public async listDevicePendingNotifications() {
+    const { notifications } = await this.api.getPending();
+    return notifications;
+  }
+
+  /** Cancel notifications pending on the device by id, whichever service scheduled them */
+  public async cancelDevicePendingNotifications(ids: number[]) {
+    if (ids.length > 0) {
+      await this.api.cancel({ notifications: ids.map((id) => ({ id })) });
+    }
+  }
+
+  /**
+   * Check current permission status and update signal and system variable.
+   * Public so that permission requests made elsewhere (e.g. legacy local notification service)
+   * can keep status in sync
+   */
+  public async checkPermissions() {
     // If running in browser first check to ensure notification api exists
     if (!Capacitor.isNativePlatform()) {
       if (!window.Notification) {
@@ -185,8 +229,18 @@ export class NotificationService {
    * are suspended while the app is minimised and do not catch up
    *
    * If notifications received while app in foreground they handled via native listener callback
+   *
+   * Calls made while a check is already in progress share the same check, to avoid concurrent
+   * checks (e.g. resume and permission granted) both triggering actions for the same notifications
    */
-  private async checkIgnoredNotifications() {
+  private checkIgnoredNotifications() {
+    this.checkIgnoredInProgress ??= this.processIgnoredNotifications().finally(() => {
+      this.checkIgnoredInProgress = undefined;
+    });
+    return this.checkIgnoredInProgress;
+  }
+
+  private async processIgnoredNotifications() {
     // HACK - ensure check performed after any pending db writes related to actions processed
     await _wait(1000);
     // notification schedule_at will not be indexed so retrieve all notifications and filter after
@@ -225,7 +279,7 @@ export class NotificationService {
     this.capacitorEventService.localNotificationActionPerformed.subscribe((action) => {
       const notification = action.notification as INotificationInternal;
       // Only trigger actions for notifications also created by same service
-      if (notification.extra?.id && notification.extra?.source === "action") {
+      if (notification.extra?.id && isActionNotification(notification)) {
         console.log("[Notification] Action", action);
         this.handleNotificationInteracted(action.actionId, notification);
       }
@@ -234,15 +288,19 @@ export class NotificationService {
     // This may be replaced in the future if the above action is triggered
     this.capacitorEventService.localNotificationReceived.subscribe(
       (notification: INotificationInternal) => {
-        if (notification.extra?.id && notification.extra?.source === "action") {
+        if (notification.extra?.id && isActionNotification(notification)) {
           console.log("[Notification] Received", notification);
           this.handleNotificationReceived(notification);
         }
       }
     );
     // Additionally listen to app resume events to also trigger processing to make sure
-    // DB up-to-date if a user has minimised the app and returns after notifications ignored
-    App.addListener("resume", () => this.checkIgnoredNotifications());
+    // DB up-to-date if a user has minimised the app and returns after notifications ignored.
+    // Also re-check permissions in case changed from device settings while minimised
+    App.addListener("resume", () => {
+      this.checkPermissions();
+      this.checkIgnoredNotifications();
+    });
   }
 
   /** When notification interacted with update the db accordingly */
@@ -283,7 +341,12 @@ export class NotificationService {
     action_list: FlowTypes.TemplateRowAction[] = [],
     trigger: FlowTypes.TemplateRowActionTrigger
   ) {
-    for (const action of action_list.filter((v) => v.trigger === trigger)) {
+    const actions = action_list.filter((v) => v.trigger === trigger);
+    if (actions.length === 0) return;
+    // Wait for app startup to finish (e.g. when a notification tap opened the app), so actions run
+    // after field defaults, globals and launch actions instead of part-way through startup
+    await this.appStartupService.whenComplete();
+    for (const action of actions) {
       await this.actionRegistry.trigger(action);
     }
   }
@@ -297,8 +360,8 @@ export class NotificationService {
     }
     if (this.permissionStatus() !== "granted") {
       const request = await this.requestPermission();
-      if (request === "denied") {
-        return { valid: false, msg: "denied by user permission" };
+      if (request !== "granted") {
+        return { valid: false, msg: `permission not granted (status: ${request})` };
       }
     }
     if (!id) {

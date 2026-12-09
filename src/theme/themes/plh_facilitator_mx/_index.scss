@@ -19,13 +19,11 @@
 
       font-size-text-tiny: 14px,
       font-size-text-small: 16px,
-      font-size-text-mid-size: 18px,
       font-size-text-medium: 20px,
       font-size-text-large: 24px,
-      font-size-text-title: 28px,
-      font-size-text-extra-large: 32px,
 
       paragraph-spacing: 12px,
+      text-outer-margin: 12px,
 
       line-height-text-tiny: 18px,
       line-height-text-small: 24px,
@@ -61,7 +59,12 @@
       display-group-background-home-light: var(--ion-color-primary-300),
       display-group-background-home-mid: var(--ion-color-primary-600),
       display-group-background-home-dark: var(--ion-color-primary-800),
+      accordion-background: var(--ion-color-primary-600),
       accordion-background-highlight: var(--ion-color-primary-300),
+      accordion-border: none,
+      accordion-border-radius: var(--ion-border-radius-small),
+      accordion-box-shadow: none,
+      accordion-title-color: var(--color-surface-white),
       accordion-toggle-icon-color: var(--ion-color-primary-contrast),
       tour-next-button-background: var(--ion-color-secondary),
       radio-group-background-selected: var(--ion-color-primary-300),

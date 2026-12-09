@@ -1,3 +1,5 @@
+@use "/src/theme/text-size";
+
 // Note that --pop-up-background is always defined (populated by theme generation), so no fallback is needed
 // This avoids self-reference when re-defining --ion-background-color below
 $pop-up-background: var(--pop-up-background);
@@ -10,13 +12,10 @@ $pop-up-padding: var(--pop-up-padding, 20px);
 
 .popup-backdrop {
   // Ensure some padding applied even when --ion-safe-area-* is 0px
-  --pop-up-top-padding: max(var(--ion-safe-area-top), 24px);
-  --pop-up-bottom-padding: max(var(--ion-safe-area-bottom), 24px);
-
-  // Expose pop-up specific vars to children
-  // e.g. used to calculate padding on sticky display groups that are inside a fullscreen popup
-  --pop-up-safe-area-top: var(--ion-safe-area-top, 0);
-  --pop-up-safe-area-bottom: var(--ion-safe-area-bottom, 0);
+  --pop-up-top-padding: max(var(--ion-safe-area-top, 0px), 24px);
+  --pop-up-bottom-padding: max(var(--ion-safe-area-bottom, 0px), 24px);
+  // Clear of display cutouts and system bars at the sides (e.g. in landscape)
+  --pop-up-side-padding: max(var(--ion-safe-area-left, 0px), var(--ion-safe-area-right, 0px));
 
   height: 100%;
   width: 100%;
@@ -27,9 +26,11 @@ $pop-up-padding: var(--pop-up-padding, 20px);
   .popup-container {
     position: relative;
     height: fit-content;
-    max-height: var(--safe-area-height);
+    // The container's own padding keeps the content inside the safe area
+    max-height: 100%;
     width: var(--content-max-width);
-    padding: 0 2rem;
+    // Fixed, so that the content keeps the screen's width for larger text
+    padding: 0 max(#{text-size.default-rem(2)}, var(--pop-up-side-padding));
     margin: auto;
     padding-top: var(--pop-up-top-padding);
     padding-bottom: var(--pop-up-bottom-padding);
@@ -40,8 +41,8 @@ $pop-up-padding: var(--pop-up-padding, 20px);
       height: 100%;
       max-height: unset;
       .close-button {
-        top: calc(var(--ion-safe-area-top, 0) + 10px);
-        inset-inline-end: 10px;
+        top: calc(var(--ion-safe-area-top, 0px) + 10px);
+        inset-inline-end: calc(var(--pop-up-side-padding) + 10px);
       }
     }
   }
@@ -60,6 +61,9 @@ $pop-up-padding: var(--pop-up-padding, 20px);
     border-radius: 0;
     margin: 0;
     padding: 0;
+    // The backdrop already shows the pop-up background. iOS 17 paints the content's own background over
+    // fixed elements inside it, such as sticky display groups
+    background: transparent;
   }
   .popup-content::-webkit-scrollbar {
     display: none;

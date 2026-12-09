@@ -4,14 +4,25 @@
   [attr.data-fullscreen]="props.fullscreen ? true : null"
   [attr.data-variant]="props.variant ? props.variant : null"
   [dir]="templateTranslateService.languageDirection()"
+  [ngStyle]="backdropStyles"
 >
   <div class="popup-container">
     @if (props.showCloseButton) {
-      <div (click)="dismiss()" class="close-button" fill="clear">
+      <div
+        (click)="dismiss()"
+        class="close-button"
+        fill="clear"
+        role="button"
+        aria-label="Close popup"
+      >
         <ion-icon slot="icon-only" name="close"></ion-icon>
       </div>
     }
-    <div class="popup-content" [attr.data-fullscreen]="props.fullscreen ? true : null">
+    <div
+      class="popup-content"
+      [attr.data-fullscreen]="props.fullscreen ? true : null"
+      [ngStyle]="contentStyles"
+    >
       @if (props.popupText) {
         <!-- Use a text component row to display popup text -->
         <plh-tmpl-text
@@ -19,6 +30,7 @@
         ></plh-tmpl-text>
       } @else {
         <plh-template-container
+          #container
           class="template-container"
           [name]="props.name"
           [templatename]="props.templatename"

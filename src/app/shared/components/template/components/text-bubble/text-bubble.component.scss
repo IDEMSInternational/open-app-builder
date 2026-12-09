@@ -22,17 +22,24 @@ $bubble-background-color-3: var(--text-bubble-background-color-3, var(--ion-colo
 $bubble-border-color-3: var(--text-bubble-border-color-3, var(--ion-color-yellow-700));
 $bubble-background-color-4: var(--text-bubble-background-color-4, var(--ion-color-yellow-50));
 $bubble-border-color-4: var(--text-bubble-border-color-4, var(--ion-color-secondary-700));
+$text-bubble-text-color: var(--text-bubble-text-color, var(--ion-color-gray-900));
+$text-bubble-speaker-name-color: var(--text-bubble-speaker-name-color, var(--ion-color-gray-800));
 
 .text-bubble-container {
   position: relative;
   width: fit-content;
+  // A word too long for the row (e.g. in Xhosa at large text sizes) wraps instead of widening the bubble
+  max-width: 100%;
   min-width: $imageSize;
   display: flex;
   flex-direction: row-reverse;
   justify-content: center;
   align-items: start;
   height: fit-content;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
+  > div {
+    min-width: 0;
+  }
 
   &[data-variant~="gray"] {
     .text-bubble {
@@ -117,7 +124,7 @@ $bubble-border-color-4: var(--text-bubble-border-color-4, var(--ion-color-second
   }
 }
 
-// NOTE: margins around the child text component's rendered markdown are handled in
+// NOTE: font size of the child text component's rendered markdown is handled in
 // `text-bubble.component.global.scss`, as that content cannot be reached from here
 
 // This creates the bubble shape, including the tail
@@ -127,6 +134,11 @@ $bubble-border-color-4: var(--text-bubble-border-color-4, var(--ion-color-second
   --h: 0em; /* height */
 
   --p: 0%; /* triangle position (0%:left 100%:right) */
+
+  // The bubble's padding handles spacing at its edges, so remove the outer margins of text inside it.
+  // Spacing between blocks within the text is unaffected
+  --text-outer-margin: 0;
+
   position: relative;
 
   clip-path: none;
@@ -138,13 +150,11 @@ $bubble-border-color-4: var(--text-bubble-border-color-4, var(--ion-color-second
   min-width: 124px;
 
   p {
-    font-size: var(--font-size-text-medium);
-    color: var(--ion-color-gray-900);
+    color: $text-bubble-text-color;
   }
 
   li {
-    font-size: var(--font-size-text-medium);
-    color: var(--ion-color-gray-900);
+    color: $text-bubble-text-color;
   }
 
   ol {
@@ -168,7 +178,7 @@ $bubble-border-color-4: var(--text-bubble-border-color-4, var(--ion-color-second
   position: relative;
   margin-bottom: 6px;
   font-size: var(--font-size-text-tiny);
-  color: var(--ion-color-gray-800);
+  color: $text-bubble-speaker-name-color;
   font-weight: var(--font-weight-bold);
   letter-spacing: -0.1px;
 }
