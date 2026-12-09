@@ -62,6 +62,21 @@ Docs: `documentation/docs/developers/` (quickstart, `deployments.md`, `workflows
   `variables.scss`: palettes are set on `[data-theme] body` (`theme-selectors.scss`), so a `:root` value
   can't refer to them. Global variables (spacing, font sizes, line-heights) do need a base value in
   `src/theme/variables.scss` rather than a fallback. (verified 2026-11-05: plh_progress_summary)
+- **Write px text sizes as `text-size.scaled(16px)`, so they grow with the device text size.** A plain px
+  `font`, `font-size` or `line-height`, or a px value for a custom property that holds a text size, stays
+  fixed when the text size setting (iOS Dynamic Type) is larger. `scaled()` (`src/theme/_text-size.scss`,
+  `@use "/src/theme/text-size";`) turns it into a multiple of `--text-px`, so nothing changes at the default
+  size. Theme variables whose name contains `font-size` or starts with `line-height` are converted
+  automatically; a `var()` fallback needs no wrapping. Sizes that should stay fixed (icons sized with
+  `font-size`, debug and feedback tooling) stay px, with a comment saying why. This is a convention, not a lint
+  rule: check styles in new code and in master merges. Details: `documentation/docs/developers/styling.md`
+  → Text sizes. (verified 2026-12-01)
+- **`rem` spacing grows with the text size on iOS, past the 200% limit, and not at all on Android.** iOS sets
+  the root font size from Dynamic Type; Android's WebView text zoom only scales font sizes and px line heights.
+  Spacing that must keep its size (e.g. pop-up side margins, which otherwise squeeze the content) uses
+  `text-size.default-rem(2)` (`src/theme/_text-size.scss`). A long word in a flex row overflows unless the
+  text has `min-width: 0` (display groups set it for text, title and display group children). Check large
+  text on both platforms. (verified 2026-12-02: MX pop-ups and activity header, PR #3818 review)
 - **Markdown inserted with `[innerHTML]="… | markdown"` can't be styled from the component's SCSS**
   (emulated encapsulation), so the global `p` margin from `src/theme/_typography.scss` applies. For short
   labels inside a component, interpolate plain text (`{{ params().title }}`) as `plh_progress_bar` does,

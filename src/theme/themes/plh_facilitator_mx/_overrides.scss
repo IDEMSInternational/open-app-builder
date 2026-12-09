@@ -1,4 +1,5 @@
 @use "../../mixins";
+@use "../../text-size";
 
 @mixin overrides {
   // Text
@@ -31,7 +32,7 @@
           font-weight: var(--font-weight-bold);
           color: var(--color-surface-black) !important;
           @media (max-width: 375px) {
-            font-size: var(--font-size-text-mid-size) !important;
+            font-size: var(--font-size-text-medium) !important;
           }
           @media (max-width: 320px) {
             font-size: var(--font-size-text-small) !important;
@@ -93,7 +94,7 @@
           padding: 6px 8px;
           h1 {
             padding: 0px;
-            font-size: var(--font-size-text-mid-size) !important;
+            font-size: var(--font-size-text-medium) !important;
           }
         }
         .button-content {
@@ -235,8 +236,6 @@
     ion-button[data-variant~="card"][data-param-style~="no-background"] {
       border: 1px solid transparent;
       border-radius: 0px;
-      background-color: transparent;
-      background: transparent;
       color: var(--color-surface-black);
       // min-height: 64px;
       padding: 18px 24px;
@@ -447,15 +446,10 @@
   }
 
   // accordion
-  plh-accordion-component {
+  plh-accordion-component,
+  oab-accordion {
     ion-accordion {
-      background: var(--ion-color-primary-600);
-      border: none;
-      border-radius: var(--ion-border-radius-small);
-      box-shadow: none;
       .accordion-section-title {
-        color: var(--color-surface-white);
-
         font-size: var(--font-size-text-medium);
         font-weight: var(--font-weight-bold);
         line-height: var(--line-height-text-small);
@@ -520,12 +514,12 @@
         min-width: 124px;
 
         p {
-          font-size: var(--font-size-text-mid-size);
+          font-size: var(--font-size-text-medium);
           color: var(--ion-color-gray-900);
         }
 
         li {
-          font-size: var(--font-size-text-mid-size);
+          font-size: var(--font-size-text-medium);
           color: var(--ion-color-gray-900);
         }
       }
@@ -570,7 +564,7 @@
         --padding-start: 16px !important;
         --padding-top: 14px;
         --padding-bottom: 14px;
-        min-height: 58px;
+        min-height: text-size.scaled(58px);
       }
     }
   }
@@ -837,7 +831,7 @@
       padding-left: 16px;
       h2 {
         font-weight: var(--font-weight-bold);
-        font-size: 28px;
+        font-size: text-size.scaled(28px);
       }
     }
     .wrapper[data-language-direction~="rtl"] {
@@ -848,7 +842,8 @@
   }
 
   // Round Button
-  ion-tab-button {
+  ion-tab-button,
+  oab-round-button .round-button {
     box-shadow: none;
     &[data-variant~="navigation"] {
       background: var(--ion-color-primary-700) !important;
@@ -955,7 +950,7 @@
     &[data-variant~="plh_completion"] {
       .popup-container {
         min-height: 70vh;
-        padding: 0 1.4rem;
+        padding: 0 text-size.default-rem(1.4);
         .popup-content {
           background: linear-gradient(
             310deg,

@@ -67,6 +67,8 @@ Docs to point authors at: `documentation/docs/authors/` (quickstart, `actions.md
 | Follow-on row / pop-up never appears after an action list | the list rewrites a value its condition depends on | validation |
 | Rows inside a `data_items` loop ignore `set_local`; nested module restarts | loop children are not re-processed / rebuilt | validation |
 | Page behind a `nav_stack` modal is stale after closing it | nav-stack close does not refresh the page | below: Templates |
+| Pop-up opened from `nav_enter` reopens every time it is closed | closing it fires `nav_enter` again | below: Templates |
+| Page's `nav_enter` pop-up opens together with a nav stack's pop-up | the stack closes, then opens a pop-up | below: Templates |
 | Translated copy of globals/tab shows English | deployment copy's `flow_name` is a near-miss | below: Overriding |
 | Page blank, console `RxError (SC1) fieldnames do not match the regex` | data list column name with a space or symbol | below: Workbooks |
 | Flow missing, only `No Contents: <flow_name>` in `warn.log` | tab name over 31 characters, or tab renamed but not its `==content_list==` row | below: Workbooks |
@@ -82,12 +84,13 @@ Docs to point authors at: `documentation/docs/authors/` (quickstart, `actions.md
 | `navigation_bar` button always opens `home_screen` | relative link; only works in the footer | below: Layout |
 | Combo-box badge shows "FALSE" | boolean `false` in the badge column | below: Layout |
 | Header and page side by side, left gap | `display_group` defaults to `style: row` | below: Layout |
-| Content under the notch / Dynamic Island in a sticky group | `padding` in `style_list` overrides safe area | below: Layout |
+| Content under the notch / home indicator in a sticky group | `border` in `style_list` on that edge | below: Layout |
 | Onboarding never starts locally | `localhost` forces `user_mode=false` | `AGENTS.md` |
 | Notification sent to users it shouldn't reach | `!==`/`===` against a number on a text field | below: Variables |
 | One of two scheduled notifications never arrives | same campaign row in two `campaign_list` schedules | below: Variables |
 | Date condition still true after its field is reset to `false` | `new Date(false)` is 1 Jan 1970 | below: Variables |
 | Button `variant`/colour has no visible effect | unknown variant, or theme's `information` style wins | below: Layout |
+| Text stays small when the phone's text size is larger | px size in `style_list` | below: Layout |
 | Loop condition/toggle true for every item, only with text values | `@fields.@item.x == @item.y` compares unquoted text | below: Loops |
 | A counter jumps or a sum looks like "011" | `+` on a `set_local`/`set_field` value that is text | below: Variables |
 | Character in a speech bubble faces the wrong way | text_bubble mirrors right-side speakers | below: Layout |
@@ -297,6 +300,15 @@ becoming `click`, `_list`/`_collection` separator heuristics — are in `authori
   reset the latch), the parent row handles `completed | set_local: <x>_opened: true`, and the page's
   conditions use that local. It resets on the next redraw, when everything is recalculated from fields.
   (used 2026-09-25: kids_teens_mx home check-in button, po_opened)
+  A page with a `nav_enter` row needs neither workaround: it is reprocessed when the stack closes, before its
+  `nav_enter` actions run (`template-lifecycle.service.ts`). (verified 2026-11-19: local debug probe)
+- **`nav_enter` fires each time a page, nav-stack or fullscreen pop-up template comes to the front, including
+  in between.** `TemplateLifecycleService` (`template-lifecycle.service.ts`) fires it on the template in front,
+  after reprocessing it; cases are listed in `documentation/docs/authors/navigation-triggers.md`. So a pop-up
+  opened from `nav_enter` reopens each time it closes unless its row's condition uses a field its own actions
+  set (e.g. `x_shown`), and `completed | nav_stack: close_top` then `completed | pop_up: x` runs the page's
+  `nav_enter` actions as `x` opens: use a hold field set by the stack before closing, or let the page open the
+  pop-up from a field the stack sets. (verified 2026-11-19: local debug probe; fullscreen pop-ups 2026-11-24)
 - **Override values on a nested template are evaluated in the parent, not the child.** The parent's child rows
   are processed in its own context before being merged into the child (`template-row.service.ts`
   `processParentOverrides`; `extractOverrideFields` drops dynamic refs), so an override like
@@ -329,12 +341,14 @@ becoming `click`, `_list`/`_collection` separator heuristics — are in `authori
   first gets a `1em` left margin (`display-group.component.scss`). Add `parameter_list: style: column` to any
   display group used just to show/hide a stack of rows. (found 2026-09-25: V3 article_wrap `is_relax`, white
   space left of the module pause)
-- **`padding` in a sticky display group's `style_list` hides the safe area.** `sticky: top`/`bottom` adds
-  `--ion-safe-area-top`/`-bottom` padding to the group's wrapper (`display-group-sticky.component.global.scss`),
-  but `style_list` is applied inline on the same element (`display-group.component.html`) and wins, so content
-  slides under the notch or Dynamic Island. Include the safe area yourself, e.g.
-  `padding: calc(var(--ion-safe-area-top, 0px) + 24px) 24px 24px`. (found 2026-11-13: MX
-  onboarding_baseline_questions page_success, mx-content #199)
+- **A sticky display group's space for the system bars comes on top of its `style_list` padding.** At the
+  edge of the screen, the group's wrapper gets a transparent border as wide as the safe area
+  (`display-group-sticky.component.global.scss`), since `style_list` is applied inline
+  (`display-group.component.html`) and would replace padding. So `padding` in `style_list` is the space
+  around the content, and the group's background fills the strip behind the bars. A `border` in `style_list`
+  on that edge replaces the space, and content slides under the notch or home indicator. A `style_list` that
+  already adds `var(--ion-safe-area-top)` / `-bottom` to its own padding (needed before PR #3783) gets no
+  border. (verified 2026-12-01: MX onboarding_settings pop-ups, settings_profile)
 - **A button `variant` can be silently ignored.** `variant` only accepts the values in `VARIANTS`
   (`button.component.ts`); anything else (e.g. `orange`) is dropped by `allowedValuesList`
   (`parameter-list.utils.ts`) with no warning. Even valid colour variants like `card` lose to the theme in
@@ -346,7 +360,10 @@ becoming `click`, `_list`/`_collection` separator heuristics — are in `authori
   the speaker image (`text-bubble.component.scss`), assuming images are drawn facing right; an image drawn
   facing left ends up looking away from its bubble. Upload right-facing art, or ask a developer for an
   option to turn the mirroring off. (found 2026-11-19: MX #238, caregivers in `comic_bubble`)
-
+- **A px `font-size` in `style_list` doesn't grow with the device text size.** App text sizes are multiples of
+  `--text-px` (`src/theme/_text-size.scss`), but a `style_list` value is applied as written. Use a theme size
+  (`font-size: var(--font-size-text-small)`) or `calc(15 * var(--text-px))`, and the same for `line-height`.
+  (found 2026-11-30: MX `no_more_reprints` `title_2` and 4 more rows)
 
 ### Translations
 
