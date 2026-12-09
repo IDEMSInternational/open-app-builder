@@ -5,6 +5,8 @@
     display: flex;
     justify-content: space-around;
     padding: 8px;
+    // In the app footer, the bottom padding overlaps the safe area below rather than adding to it
+    padding-bottom: max(0px, 8px - var(--footer-safe-area-bottom, 0px));
     gap: 8px;
   }
   &[data-variant="inverted"] {
