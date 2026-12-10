@@ -100,7 +100,7 @@ Two fields show the state of remote content. Their values are set by the app, an
 
 | Field | Value |
 | --- | --- |
-| `@fields._content_pack_update_pending` | `true` when a downloaded version will be used from the next start. When it changes, the page in front is processed again, so a banner that depends on it appears without leaving the page |
+| `@fields._content_pack_update_pending` | `true` when a downloaded version will be used from the next start. When it changes, open pages are processed again (one under a pop-up or nav stack once that closes), so a banner that depends on it appears without leaving the page |
 | `@fields._remote_content_version` | The packs in use, e.g. `app_globals@1be19b0a8f73` (pack name and the start of its version), comma-separated. Empty when the app is using only built-in content |
 
 Two actions manage packs:
