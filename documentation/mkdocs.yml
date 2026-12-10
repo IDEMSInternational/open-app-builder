@@ -21,6 +21,7 @@ nav:
       - authors/actions.md
       - authors/translations.md
       - authors/remote-assets.md
+      - authors/remote-content.md
       - Advanced:
           - authors/advanced/looping-data.md
           - authors/advanced/data-generators.md

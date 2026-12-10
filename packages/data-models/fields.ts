@@ -21,6 +21,8 @@ enum PROTECTED_FIELDS {
   APP_USER_ID = "app_user_id",
   APP_VERSION = "app_version",
   AUTH_USER_ID = "auth_user_id",
+  /** Track whether a downloaded remote content pack will be applied on the next launch */
+  CONTENT_PACK_UPDATE_PENDING = "content_pack_update_pending",
   CONTENT_VERSION = "content_version",
   DEPLOYMENT_NAME = "deployment_name",
   FEEDBACK_SELECTED_TEXT = "feedback_selected_text",
@@ -33,6 +35,8 @@ enum PROTECTED_FIELDS {
   MIGRATION_HISTORY = "MIGRATION_HISTORY",
   OPERATING_SYSTEM = "operating_system",
   PLATFORM = "platform",
+  /** Remote content packs applied this session, as `pack@version` (short version), comma-separated */
+  REMOTE_CONTENT_VERSION = "remote_content_version",
   SERVER_SYNC_LATEST = "server_sync_latest",
 }
 

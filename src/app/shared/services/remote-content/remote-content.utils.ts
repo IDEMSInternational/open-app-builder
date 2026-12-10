@@ -1,4 +1,11 @@
-import { FlowTypes, IRemoteContentBundle, REMOTE_CONTENT_FLOW_TYPES } from "data-models";
+import {
+  FlowTypes,
+  IRemoteContentBundle,
+  IRemoteContentManifest,
+  REMOTE_CONTENT_FLOW_TYPES,
+} from "data-models";
+import { sha256 } from "@noble/hashes/sha2";
+import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils";
 import type { IContentOverlay } from "../data/app-data.service";
 
 /** Folder (within the deployment's local storage) holding downloaded content packs */
@@ -6,6 +13,29 @@ export const REMOTE_CONTENT_STORAGE_FOLDER = "remote_content";
 
 /** Longest wait for stored packs at startup, which delays globals and translations */
 export const REMOTE_CONTENT_STARTUP_TIMEOUT_MS = 5000;
+
+/** Minimum interval between automatic checks for new pack versions */
+export const REMOTE_CONTENT_CHECK_INTERVAL_MS = 1000 * 60 * 60; // 1 hour
+
+/** Retries for a manifest or bundle download, with backoff from the base delay */
+export const REMOTE_CONTENT_DOWNLOAD_RETRY_LIMIT = 2;
+export const REMOTE_CONTENT_DOWNLOAD_RETRY_BASE_DELAY_MS = 500;
+
+/** SHA-256 of a string's UTF-8 bytes, as hex */
+export function sha256Hex(text: string) {
+  return bytesToHex(sha256(utf8ToBytes(text)));
+}
+
+/** Check that parsed json is a manifest for the given pack. Its version is used in file paths */
+export function isRemoteContentManifest(value: any, pack: string): value is IRemoteContentManifest {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    value.pack === pack &&
+    typeof value.version === "string" &&
+    /^[0-9a-f]{64}$/.test(value.version)
+  );
+}
 
 /**
  * Compare dot-separated numeric versions, e.g. `0.26.13` or `v1.4`. Missing parts count as 0.
