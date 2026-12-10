@@ -1,5 +1,5 @@
-import { Injector } from "@angular/core";
-import { fakeAsync, flush, flushMicrotasks, tick } from "@angular/core/testing";
+import { Injector, NgZone, signal, WritableSignal } from "@angular/core";
+import { fakeAsync, flush, flushMicrotasks, TestBed, tick } from "@angular/core/testing";
 import {
   FlowTypes,
   IDeploymentRuntimeConfig,
@@ -7,6 +7,8 @@ import {
   IRemoteContentManifest,
 } from "data-models";
 import { TemplateActionRegistry } from "../../components/template/services/instance/template-action.registry";
+import { TemplateLifecycleService } from "../../components/template/services/template-lifecycle.service";
+import { TemplateContainerComponent } from "../../components/template/template-container.component";
 import { AppDataService } from "../data/app-data.service";
 import { DeploymentService } from "../deployment/deployment.service";
 import { NetworkService } from "../network/network.service";
@@ -116,6 +118,14 @@ const config = (overrides: Partial<IDeploymentRuntimeConfig> = {}) =>
     ...overrides,
   }) as IDeploymentRuntimeConfig;
 
+/** A check of every pack made just now, by default by the app in `config()` */
+const checkedNow = (overrides: Partial<IRemoteContentState["checked"]> = {}) => ({
+  at: new Date().toISOString(),
+  app_version: "0.27.0",
+  content_version: "1.0.0",
+  ...overrides,
+});
+
 /**
  * yarn ng test --include src/app/shared/services/remote-content/remote-content.service.spec.ts
  */
@@ -123,11 +133,13 @@ describe("RemoteContentService", () => {
   let appData: jasmine.SpyObj<AppDataService>;
   let systemVariables: Record<string, string>;
   let actionHandlers: Record<string, (action: FlowTypes.TemplateRowAction) => Promise<unknown>>;
+  let front: WritableSignal<TemplateContainerComponent | undefined>;
 
   beforeEach(() => {
     appData = jasmine.createSpyObj<AppDataService>("AppDataService", ["registerContentOverlay"]);
     systemVariables = {};
     actionHandlers = {};
+    front = signal(undefined);
   });
 
   /** Offline unless a provider is given, so startup tests only see startup reads and writes */
@@ -136,18 +148,24 @@ describe("RemoteContentService", () => {
     deploymentConfig = config(),
     provider?: MockRemoteAssetProvider
   ) => {
-    const service = new RemoteContentService(
-      appData,
-      { config: deploymentConfig } as DeploymentService,
-      store as unknown as RemoteContentStoreService,
-      { isOffline: () => !provider } as unknown as NetworkService,
-      {
-        set: (name: string, value: string) => (systemVariables[name] = value),
-      } as unknown as SystemVariableService,
-      {
-        register: (handlers: typeof actionHandlers) => Object.assign(actionHandlers, handlers),
-      } as unknown as TemplateActionRegistry,
-      {} as Injector
+    const service = TestBed.runInInjectionContext(
+      () =>
+        new RemoteContentService(
+          appData,
+          { config: deploymentConfig } as DeploymentService,
+          store as unknown as RemoteContentStoreService,
+          { isOffline: () => !provider } as unknown as NetworkService,
+          {
+            get: (name: string) => systemVariables[name] ?? null,
+            set: (name: string, value: string) => (systemVariables[name] = value),
+          } as unknown as SystemVariableService,
+          {
+            register: (handlers: typeof actionHandlers) => Object.assign(actionHandlers, handlers),
+          } as unknown as TemplateActionRegistry,
+          { front } as unknown as TemplateLifecycleService,
+          TestBed.inject(NgZone),
+          TestBed.inject(Injector)
+        )
     );
     // Stands in for the provider set up from the deployment config
     Object.assign(service, { provider });
@@ -183,13 +201,21 @@ describe("RemoteContentService", () => {
     expect(store.operations).toEqual(["readState"]);
   });
 
-  it("ignores stored packs that are not in the deployment's pack list", async () => {
+  it("deletes stored packs that are not in the deployment's pack list", async () => {
     const store = new MockRemoteContentStore(
-      { packs: { old_pack: { active: stored("v1") } } },
-      { "old_pack/v1": bundle("old_pack") }
+      { packs: { old_pack: { active: stored("v1"), pending: stored("v2") } } },
+      { "old_pack/v1": bundle("old_pack"), "old_pack/v2": bundle("old_pack") }
     );
     await createService(store).ready();
     expect(appData.registerContentOverlay).not.toHaveBeenCalled();
+    await settle();
+    expect(store.state.packs).toEqual({});
+    expect(store.operations).toEqual([
+      "readState",
+      "writeState",
+      "delete old_pack/v1",
+      "delete old_pack/v2",
+    ]);
   });
 
   it("activates a pending version, then deletes the version it replaces", async () => {
@@ -220,6 +246,27 @@ describe("RemoteContentService", () => {
     expect(store.operations).toEqual(["readState", "writeState", "delete pack_1/v2"]);
   });
 
+  const unusablePending = {
+    "needs a newer app": { ...bundle("pack_1"), min_app_version: "0.28.0" },
+    "is built from older content than the bundled content": bundle("pack_1", "0.9.0"),
+  };
+  for (const [reason, pendingBundle] of Object.entries(unusablePending)) {
+    it(`keeps the active version when the pending one ${reason}`, async () => {
+      const store = new MockRemoteContentStore(
+        { packs: { pack_1: { active: stored("v1"), pending: stored("v2") } } },
+        { "pack_1/v1": bundle("pack_1"), "pack_1/v2": pendingBundle }
+      );
+      await createService(store).ready();
+      expect(appData.registerContentOverlay).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({ version: "v1" })
+      );
+      await settle();
+      expect(store.state.packs.pack_1).toEqual({ active: stored("v1") });
+      expect(store.operations).toEqual(["readState", "writeState", "delete pack_1/v2"]);
+      expect(store.bundles["pack_1/v1"]).toEqual(bundle("pack_1"));
+    });
+  }
+
   it("removes an active version whose bundle is missing", async () => {
     const store = new MockRemoteContentStore({ packs: { pack_1: { active: stored("v1") } } });
     await createService(store).ready();
@@ -246,11 +293,12 @@ describe("RemoteContentService", () => {
     expect(appData.registerContentOverlay).not.toHaveBeenCalled();
   });
 
-  it("uses bundled content if stored packs take too long to read", fakeAsync(() => {
+  it("uses bundled content and leaves the stored state if stored packs take too long to read", fakeAsync(() => {
     let resolveState: (state: IRemoteContentState) => void;
+    const packState = { active: stored("v1"), pending: stored("v2") };
     const store = new MockRemoteContentStore(
-      { packs: { pack_1: { active: stored("v1") } } },
-      { "pack_1/v1": bundle("pack_1") }
+      { packs: { pack_1: packState } },
+      { "pack_1/v1": bundle("pack_1"), "pack_1/v2": bundle("pack_1") }
     );
     spyOn(store, "readState").and.returnValue(new Promise((resolve) => (resolveState = resolve)));
     const service = createService(store);
@@ -261,9 +309,10 @@ describe("RemoteContentService", () => {
     expect(ready).toBeTrue();
 
     resolveState(JSON.parse(JSON.stringify(store.state)));
-    flushMicrotasks();
-    expect(appData.registerContentOverlay).not.toHaveBeenCalled();
     flush();
+    expect(appData.registerContentOverlay).not.toHaveBeenCalled();
+    expect(store.operations).toEqual([]);
+    expect(store.state.packs.pack_1).toEqual(packState);
   }));
 
   it("does not report a timeout when stored packs are applied in time", fakeAsync(() => {
@@ -305,23 +354,43 @@ describe("RemoteContentService", () => {
       expect(store.state.packs.pack_1.pending).toEqual(
         jasmine.objectContaining({ version, content_version: "1.0.1" })
       );
-      expect(store.state.checked_at).toBeDefined();
+      expect(store.state.checked).toEqual(checkedNow({ at: jasmine.any(String) as any }));
       expect(store.bundles[`pack_1/${version}`]).toEqual(bundle("pack_1", "1.0.1"));
       expect(appData.registerContentOverlay).not.toHaveBeenCalled();
       expect(systemVariables.CONTENT_PACK_UPDATE_PENDING).toEqual("true");
     });
 
-    it("rejects a bundle that does not match its published version", async () => {
+    it("retries a bundle that does not match its published version, then leaves the check unrecorded", fakeAsync(() => {
       const { version, files } = publish(bundle("pack_1"));
-      files[`pack_1/pack_1.sheets.${version}.json`] = JSON.stringify(bundle("pack_1", "1.0.1"));
+      const bundlePath = `pack_1/pack_1.sheets.${version}.json`;
+      files[bundlePath] = JSON.stringify(bundle("pack_1", "1.0.1"));
       const store = new MockRemoteContentStore({ packs: {} });
       const provider = new MockRemoteAssetProvider(files);
-      await createService(store, config(), provider).ready();
-      await settle();
+      createService(store, config(), provider).ready();
+      flush();
+      expect(provider.requests.filter(({ path }) => path === bundlePath).length).toEqual(3);
       expect(store.bundles).toEqual({});
       expect(store.state.packs.pack_1).toEqual({});
+      expect(store.state.checked).toBeUndefined();
       expect(systemVariables.CONTENT_PACK_UPDATE_PENDING).toEqual("false");
-    });
+    }));
+
+    it("downloads a bundle that matches its version on a retry", fakeAsync(() => {
+      const { version, files } = publish(bundle("pack_1"));
+      const bundlePath = `pack_1/pack_1.sheets.${version}.json`;
+      const provider = new MockRemoteAssetProvider(files);
+      const truncated = files[bundlePath].slice(0, 20);
+      spyOn(provider, "downloadFileAsText").and.callFake(async (path, options) => {
+        const bundleRequests = provider.requests.filter((request) => request.path === bundlePath);
+        provider.requests.push({ path, noCache: options?.noCache });
+        return path === bundlePath && bundleRequests.length === 0 ? truncated : files[path];
+      });
+      const store = new MockRemoteContentStore({ packs: {} });
+      createService(store, config(), provider).ready();
+      flush();
+      expect(store.state.packs.pack_1.pending.version).toEqual(version);
+      expect(store.state.checked).toBeDefined();
+    }));
 
     it("drops a pending version when the published version is rolled back", async () => {
       const v1 = publish(bundle("pack_1"));
@@ -352,13 +421,25 @@ describe("RemoteContentService", () => {
       expect(store.bundles).toEqual({});
     });
 
+    it("does not store a bundle that needs a newer app when its manifest does not say so", async () => {
+      const { files } = publish(
+        { ...bundle("pack_1"), min_app_version: "0.28.0" },
+        { min_app_version: undefined }
+      );
+      const provider = new MockRemoteAssetProvider(files);
+      const store = new MockRemoteContentStore({ packs: {} });
+      await createService(store, config(), provider).ready();
+      await settle();
+      expect(provider.requests.length).toEqual(2);
+      expect(store.bundles).toEqual({});
+      expect(store.state.packs.pack_1).toEqual({});
+      expect(store.state.checked).toBeDefined();
+    });
+
     it("checks at most hourly, unless a download is requested", async () => {
       const { version, files } = publish(bundle("pack_1"));
       const provider = new MockRemoteAssetProvider(files);
-      const store = new MockRemoteContentStore({
-        packs: {},
-        checked_at: new Date().toISOString(),
-      });
+      const store = new MockRemoteContentStore({ packs: {}, checked: checkedNow() });
       await createService(store, config(), provider).ready();
       await settle();
       expect(provider.requests).toEqual([]);
@@ -366,6 +447,22 @@ describe("RemoteContentService", () => {
       await triggerAction("download");
       expect(store.state.packs.pack_1.pending.version).toEqual(version);
     });
+
+    const otherVersions = {
+      "app-builder": { app_version: "0.26.0" },
+      content: { content_version: "0.9.0" },
+    };
+    for (const [name, checkedBy] of Object.entries(otherVersions)) {
+      it(`checks again within the hour once the ${name} version has changed`, async () => {
+        const { version, files } = publish(bundle("pack_1"));
+        const provider = new MockRemoteAssetProvider(files);
+        const store = new MockRemoteContentStore({ packs: {}, checked: checkedNow(checkedBy) });
+        await createService(store, config(), provider).ready();
+        await settle();
+        expect(store.state.packs.pack_1.pending.version).toEqual(version);
+        expect(store.state.checked).toEqual(checkedNow({ at: jasmine.any(String) as any }));
+      });
+    }
 
     it("does not check while offline", async () => {
       const store = new MockRemoteContentStore({ packs: {} });
@@ -377,21 +474,103 @@ describe("RemoteContentService", () => {
 
     it("ignores a download request for a pack this app does not have", async () => {
       const provider = new MockRemoteAssetProvider();
-      const store = new MockRemoteContentStore({ packs: {}, checked_at: new Date().toISOString() });
+      const store = new MockRemoteContentStore({ packs: {}, checked: checkedNow() });
       await createService(store, config(), provider).ready();
       await triggerAction("download", "other_pack");
       expect(provider.requests).toEqual([]);
     });
 
     it("deletes downloaded packs on reset", async () => {
+      const { files } = publish(bundle("pack_1", "1.0.1"));
       const store = new MockRemoteContentStore(
         { packs: { pack_1: { active: stored("v1") } } },
         { "pack_1/v1": bundle("pack_1") }
       );
-      await createService(store).ready();
+      await createService(store, config(), new MockRemoteAssetProvider(files)).ready();
+      await settle();
+      expect(systemVariables.CONTENT_PACK_UPDATE_PENDING).toEqual("true");
+
       await triggerAction("reset");
       expect(store.operations).toContain("deleteAll");
       expect(store.bundles).toEqual({});
+      expect(systemVariables.CONTENT_PACK_UPDATE_PENDING).toEqual("false");
+    });
+
+    it("keeps the update pending if downloaded packs could not be deleted", async () => {
+      const { files } = publish(bundle("pack_1", "1.0.1"));
+      const store = new MockRemoteContentStore({ packs: {} });
+      await createService(store, config(), new MockRemoteAssetProvider(files)).ready();
+      await settle();
+      spyOn(store, "deleteAll").and.rejectWith(new Error("Permission denied"));
+      spyOn(console, "error");
+      await triggerAction("reset");
+      expect(console.error).toHaveBeenCalledWith(
+        "[REMOTE CONTENT] Failed to delete downloaded packs",
+        jasmine.any(Error)
+      );
+      expect(systemVariables.CONTENT_PACK_UPDATE_PENDING).toEqual("true");
+    });
+  });
+
+  describe("template in front", () => {
+    let container: jasmine.SpyObj<TemplateContainerComponent>;
+
+    beforeEach(() => {
+      container = jasmine.createSpyObj<TemplateContainerComponent>("TemplateContainerComponent", {
+        waitForRerender: Promise.resolve(false),
+        forceRerender: Promise.resolve(),
+      });
+    });
+
+    it("is reprocessed when a download makes an update pending", async () => {
+      front.set(container);
+      const { files } = publish(bundle("pack_1", "1.0.1"));
+      const store = new MockRemoteContentStore({ packs: {} });
+      await createService(store, config(), new MockRemoteAssetProvider(files)).ready();
+      await settle();
+      TestBed.tick();
+      await settle();
+      expect(container.forceRerender).toHaveBeenCalledOnceWith(false);
+    });
+
+    it("is reprocessed once rendered, when the download finishes during its first render", async () => {
+      const { files } = publish(bundle("pack_1", "1.0.1"));
+      const store = new MockRemoteContentStore({ packs: {} });
+      await createService(store, config(), new MockRemoteAssetProvider(files)).ready();
+      await settle();
+      TestBed.tick();
+      front.set(container);
+      TestBed.tick();
+      await settle();
+      expect(container.forceRerender).toHaveBeenCalledOnceWith(false);
+    });
+
+    it("is reprocessed after a reprocess already in progress", async () => {
+      const order: string[] = [];
+      container.waitForRerender.and.callFake(async () => !!order.push("wait"));
+      container.forceRerender.and.callFake(async () => void order.push("reprocess"));
+      front.set(container);
+      const { files } = publish(bundle("pack_1", "1.0.1"));
+      const store = new MockRemoteContentStore({ packs: {} });
+      await createService(store, config(), new MockRemoteAssetProvider(files)).ready();
+      await settle();
+      TestBed.tick();
+      await settle();
+      expect(order).toEqual(["wait", "reprocess"]);
+    });
+
+    it("is not reprocessed when the update-pending field does not change", async () => {
+      front.set(container);
+      const v1 = publish(bundle("pack_1"));
+      const store = new MockRemoteContentStore(
+        { packs: { pack_1: { active: stored(v1.version) } } },
+        { [`pack_1/${v1.version}`]: bundle("pack_1") }
+      );
+      await createService(store, config(), new MockRemoteAssetProvider(v1.files)).ready();
+      await settle();
+      TestBed.tick();
+      expect(store.state.checked).toBeDefined();
+      expect(container.forceRerender).not.toHaveBeenCalled();
     });
   });
 });

@@ -16,8 +16,8 @@ export interface IRemoteContentState {
   packs: {
     [pack: string]: { active?: IStoredContentPackVersion; pending?: IStoredContentPackVersion };
   };
-  /** Last time every pack's manifest was checked */
-  checked_at?: string;
+  /** Last time every pack's manifest was checked, and the app and content version that checked */
+  checked?: { at: string; app_version: string; content_version: string };
 }
 
 /**
@@ -70,13 +70,14 @@ export class RemoteContentStoreService {
     await this.writeText(this.getBundlePath(pack, version), text);
   }
 
-  /** Delete every stored pack and the state */
+  /** Delete every stored pack and the state. Throws if stored files could not be deleted */
   public async deleteAll() {
-    try {
-      await Filesystem.rmdir({ path: this.baseFolder, directory: Directory.Data, recursive: true });
-    } catch (error) {
-      // Nothing stored
-    }
+    const folder = { path: this.baseFolder, directory: Directory.Data };
+    const stored = await Filesystem.stat(folder).then(
+      () => true,
+      () => false
+    );
+    if (stored) await Filesystem.rmdir({ ...folder, recursive: true });
   }
 
   /** Delete a stored version of a pack. Failures are logged, not thrown */

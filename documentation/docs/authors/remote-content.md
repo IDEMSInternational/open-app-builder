@@ -14,7 +14,7 @@ Remote content lets a deployment update some of its content without releasing a 
 3. **Download.** A new version is downloaded, checked, and stored on the device. Nothing changes on screen yet.
 4. **Apply.** The next time the app starts, the stored version is used in place of the built-in sheets with the same names. Sheets that are new in the pack are added. Until then, the app keeps using the version it started with.
 
-The app can restart straight away to apply a download (see [Using remote content in templates](#using-remote-content-in-templates)). Otherwise the new content appears the next time the user opens the app after it has been closed.
+The app can restart straight away to apply a download (see [Using remote content in templates](#using-remote-content-in-templates)). Otherwise the new content appears the next time the user opens the app after it has been closed. Coming back to an app that was left in the background keeps the content it started with, even the next day.
 
 ### Which version the app uses
 
@@ -22,8 +22,8 @@ An app ignores a pack it can't safely use, and carries on with its built-in shee
 
 | Rule | Why |
 | --- | --- |
-| The pack was built from an older content version than the content built into the app | After an app release, packs published before it would otherwise undo the newer content. The content version is `git.content_tag_latest` in the deployment config when the pack was synced. Publish a new pack after a release to update content again |
-| The pack's folder sets `min_app_version`, and the app is older | For content that relies on a feature only newer apps have. Without `min_app_version`, every app version uses the pack |
+| The pack was built from an older content version than the content built into the app | After an app release, packs published before it would otherwise undo the newer content. The content version is `git.content_tag_latest` in the deployment config when the pack was synced. Publish a new pack after a release to update content again. Only a newer content version counts: an app built without a new `content_tag_latest` still uses packs synced from the same content version, in place of its own copies of those sheets |
+| The pack's folder sets `min_app_version`, and the app was built with an older app-builder version | For content that relies on a feature only newer apps have. Without `min_app_version`, every app version uses the pack |
 
 ### What a pack replaces
 
@@ -54,7 +54,7 @@ Folder properties, on the `sheets_folders` entry:
 | Property | Description |
 | --- | --- |
 | `remote` | Publish the flows from this folder as a content pack. The pack is named after the folder's `name` |
-| `min_app_version` | Optional. The lowest app version (e.g. `"0.27.0"`) that may use the pack. Not checked if unset |
+| `min_app_version` | Optional. The lowest app-builder version that may use the pack, e.g. `"0.27.0"`. This is the version of open-app-builder the app was built with, which templates can show with `@fields._app_version`, not the version number in the app stores. A value that is not a version number stops every app from using the pack. Not checked if unset |
 
 Storage properties, on `config.remote_content`:
 
@@ -100,7 +100,7 @@ Two fields show the state of remote content. Their values are set by the app, an
 
 | Field | Value |
 | --- | --- |
-| `@fields._content_pack_update_pending` | `true` when a downloaded version will be used from the next start |
+| `@fields._content_pack_update_pending` | `true` when a downloaded version will be used from the next start. When it changes, the page in front is processed again, so a banner that depends on it appears without leaving the page |
 | `@fields._remote_content_version` | The packs in use, e.g. `app_globals@1be19b0a8f73` (pack name and the start of its version), comma-separated. Empty when the app is using only built-in content |
 
 Two actions manage packs:

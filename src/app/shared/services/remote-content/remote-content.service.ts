@@ -1,4 +1,4 @@
-import { Injectable, Injector } from "@angular/core";
+import { effect, Injectable, Injector, NgZone, signal, untracked } from "@angular/core";
 import { App } from "@capacitor/app";
 import * as Sentry from "@sentry/angular";
 import {
@@ -15,6 +15,8 @@ import { SystemVariableService } from "../system-variable/system-variable.servic
 import { IRemoteAssetProvider } from "../remote-asset/providers/base.remote-asset";
 import { getRemoteAssetProvider } from "../remote-asset/providers";
 import { TemplateActionRegistry } from "../../components/template/services/instance/template-action.registry";
+import { TemplateLifecycleService } from "../../components/template/services/template-lifecycle.service";
+import type { TemplateContainerComponent } from "../../components/template/template-container.component";
 import {
   IRemoteContentState,
   IStoredContentPackVersion,
@@ -51,6 +53,8 @@ export class RemoteContentService extends AsyncServiceBase {
   private provider?: IRemoteAssetProvider;
   /** Serialises work that reads and writes the stored state */
   private storeQueue: Promise<unknown> = Promise.resolve();
+  /** Set when the update-pending field changes, until the template in front is reprocessed */
+  private frontNeedsReprocess = signal(false);
 
   constructor(
     private appDataService: AppDataService,
@@ -59,10 +63,23 @@ export class RemoteContentService extends AsyncServiceBase {
     private networkService: NetworkService,
     private systemVariableService: SystemVariableService,
     private templateActionRegistry: TemplateActionRegistry,
+    private templateLifecycleService: TemplateLifecycleService,
+    private ngZone: NgZone,
     private injector: Injector
   ) {
     super("RemoteContent");
     this.registerInitFunction(this.initialise);
+    // `front` is unset until a template has rendered in front, so this also waits for that
+    effect(() => {
+      const front = this.templateLifecycleService.front();
+      if (!front || !this.frontNeedsReprocess()) return;
+      untracked(() => {
+        this.frontNeedsReprocess.set(false);
+        this.reprocess(front).catch((error) =>
+          console.error("[REMOTE CONTENT] Failed to reprocess template", error)
+        );
+      });
+    });
   }
 
   private async initialise() {
@@ -85,7 +102,8 @@ export class RemoteContentService extends AsyncServiceBase {
     // Not awaited: downloads must not delay startup
     void this.checkForUpdates();
     App.addListener("appStateChange", ({ isActive }) => {
-      if (isActive) void this.checkForUpdates();
+      // Capacitor listeners can run outside the Angular zone
+      if (isActive) this.ngZone.run(() => void this.checkForUpdates());
     });
   }
 
@@ -102,8 +120,13 @@ export class RemoteContentService extends AsyncServiceBase {
   /** Delete all downloaded packs. The app uses its bundled content from the next launch */
   public reset() {
     return this.enqueue(async () => {
-      await this.store.deleteAll();
-      this.systemVariableService.set("CONTENT_PACK_UPDATE_PENDING", "false");
+      try {
+        await this.store.deleteAll();
+      } catch (error) {
+        console.error("[REMOTE CONTENT] Failed to delete downloaded packs", error);
+        return;
+      }
+      this.setUpdatePending(false);
       console.log("[REMOTE CONTENT] Deleted downloaded packs");
     });
   }
@@ -113,13 +136,22 @@ export class RemoteContentService extends AsyncServiceBase {
    ************************************************************************************/
 
   /**
-   * Activate any pending pack versions, then register each pack's active version that this app
-   * can use. Versions replaced or found invalid are deleted once the new state is stored.
+   * Activate any pending pack versions that this app can use, then register each pack's active
+   * version. Versions replaced, unusable or of packs no longer configured are deleted once the new
+   * state is stored. Nothing is stored if startup has timed out, as the update check then owns it.
    */
   private async applyStoredPacks(startup: { timedOut: boolean }) {
     const state = await this.store.readState();
     const obsolete: IPackVersionRef[] = [];
     let stateChanged = false;
+    for (const [pack, { active, pending }] of Object.entries(state.packs)) {
+      if (this.packNames.includes(pack)) continue;
+      for (const version of new Set([active?.version, pending?.version])) {
+        if (version) obsolete.push({ pack, version });
+      }
+      delete state.packs[pack];
+      stateChanged = true;
+    }
     for (const pack of this.packNames) {
       const packState = state.packs[pack];
       if (!packState) continue;
@@ -127,14 +159,22 @@ export class RemoteContentService extends AsyncServiceBase {
       if (packState.pending) {
         const { pending, active } = packState;
         const pendingBundle = await this.store.readBundle(pack, pending.version);
-        if (isRemoteContentBundle(pendingBundle, pack)) {
+        const valid = isRemoteContentBundle(pendingBundle, pack);
+        const skipReason = valid ? this.getSkipReason(pendingBundle) : undefined;
+        if (valid && !skipReason) {
           if (active && active.version !== pending.version) {
             obsolete.push({ pack, version: active.version });
           }
           packState.active = pending;
           bundle = pendingBundle;
         } else {
-          console.error(`[REMOTE CONTENT] Pending ${pack} ${pending.version} is invalid`);
+          if (valid) {
+            console.warn(
+              `[REMOTE CONTENT] Not activating ${pack} ${pending.version}: ${skipReason}`
+            );
+          } else {
+            console.error(`[REMOTE CONTENT] Pending ${pack} ${pending.version} is invalid`);
+          }
           if (pending.version !== active?.version) {
             obsolete.push({ pack, version: pending.version });
           }
@@ -162,7 +202,7 @@ export class RemoteContentService extends AsyncServiceBase {
       this.activePacks.push({ pack, version: active.version });
       console.log(`[REMOTE CONTENT] Applied ${pack} ${active.version}`);
     }
-    if (stateChanged) {
+    if (stateChanged && !startup.timedOut) {
       // Not awaited: startup only needs the packs registered
       void this.enqueue(() => this.storeState(state, obsolete));
     }
@@ -190,8 +230,7 @@ export class RemoteContentService extends AsyncServiceBase {
     }
     if (this.networkService.isOffline()) return;
     const state = await this.store.readState();
-    const checkedAt = state.checked_at ? new Date(state.checked_at).getTime() : 0;
-    if (!force && Date.now() - checkedAt < REMOTE_CONTENT_CHECK_INTERVAL_MS) return;
+    if (!force && this.checkedRecently(state)) return;
     const provider = await this.getProvider();
     if (!provider) return;
 
@@ -206,16 +245,34 @@ export class RemoteContentService extends AsyncServiceBase {
         console.error(`[REMOTE CONTENT] Failed to update ${packName}`, error);
       }
     }
-    if (allChecked && !pack) state.checked_at = new Date().toISOString();
+    if (allChecked && !pack) {
+      const { _app_builder_version, _content_version } = this.deploymentService.config;
+      state.checked = {
+        at: new Date().toISOString(),
+        app_version: _app_builder_version,
+        content_version: _content_version,
+      };
+    }
     await this.storeState(state, obsolete);
-    const updatePending = Object.values(state.packs).some((packState) => !!packState.pending);
-    this.systemVariableService.set("CONTENT_PACK_UPDATE_PENDING", `${updatePending}`);
+    this.setUpdatePending(this.packNames.some((name) => !!state.packs[name]?.pending));
+  }
+
+  /** Whether every pack was checked within the interval, by this app and content version */
+  private checkedRecently({ checked }: IRemoteContentState) {
+    const { _app_builder_version, _content_version } = this.deploymentService.config;
+    if (
+      checked?.app_version !== _app_builder_version ||
+      checked?.content_version !== _content_version
+    ) {
+      return false;
+    }
+    return Date.now() - new Date(checked.at).getTime() < REMOTE_CONTENT_CHECK_INTERVAL_MS;
   }
 
   /**
    * Download a pack's published version if it differs from the one stored, and store it as
    * pending. Updates `state` and `obsolete` in place.
-   * @returns false if the published version could not be checked
+   * @returns false unless the published version was stored or deliberately left alone
    */
   private async updatePack(
     pack: string,
@@ -237,26 +294,17 @@ export class RemoteContentService extends AsyncServiceBase {
       }
       return true;
     }
-    const skipReason = this.getSkipReason(manifest);
+    const manifestSkipReason = this.getSkipReason(manifest);
+    if (manifestSkipReason) {
+      console.warn(`[REMOTE CONTENT] Not downloading ${pack}: ${manifestSkipReason}`);
+      return true;
+    }
+    const downloaded = await this.downloadBundle(pack, version, provider);
+    if (!downloaded) return false;
+    const { text, bundle } = downloaded;
+    const skipReason = this.getSkipReason(bundle);
     if (skipReason) {
-      console.warn(`[REMOTE CONTENT] Not downloading ${pack}: ${skipReason}`);
-      return true;
-    }
-    const bundlePath = `${pack}/${getRemoteContentBundleFileName(pack, version)}`;
-    const text = await this.withRetry(`bundle ${pack}`, () =>
-      provider.downloadFileAsText(bundlePath)
-    );
-    if (!text) {
-      console.error(`[REMOTE CONTENT] Could not download ${bundlePath}`);
-      return true;
-    }
-    if (sha256Hex(text) !== version) {
-      console.error(`[REMOTE CONTENT] ${bundlePath} does not match its version`);
-      return true;
-    }
-    const bundle = JSON.parse(text);
-    if (!isRemoteContentBundle(bundle, pack)) {
-      console.error(`[REMOTE CONTENT] ${bundlePath} is not a content pack bundle`);
+      console.warn(`[REMOTE CONTENT] Not storing ${pack}: ${skipReason}`);
       return true;
     }
     await this.store.writeBundle(pack, version, text);
@@ -287,6 +335,25 @@ export class RemoteContentService extends AsyncServiceBase {
     });
     if (!manifest) console.error(`[REMOTE CONTENT] Could not download ${manifestPath}`);
     return manifest;
+  }
+
+  /** Fetch a pack version's bundle, retrying until it matches its version and is a valid bundle */
+  private async downloadBundle(pack: string, version: string, provider: IRemoteAssetProvider) {
+    const bundlePath = `${pack}/${getRemoteContentBundleFileName(pack, version)}`;
+    const downloaded = await this.withRetry(`bundle ${pack}`, async () => {
+      const text = await provider.downloadFileAsText(bundlePath);
+      if (!text) return null;
+      if (sha256Hex(text) !== version) {
+        throw new Error(`${bundlePath} does not match its version`);
+      }
+      const bundle = JSON.parse(text);
+      if (!isRemoteContentBundle(bundle, pack)) {
+        throw new Error(`${bundlePath} is not a content pack bundle`);
+      }
+      return { text, bundle };
+    });
+    if (!downloaded) console.error(`[REMOTE CONTENT] Could not download ${bundlePath}`);
+    return downloaded;
   }
 
   /** Retry a download that failed or returned nothing, unless the device is offline */
@@ -331,6 +398,20 @@ export class RemoteContentService extends AsyncServiceBase {
       appVersion: _app_builder_version,
       contentVersion: _content_version,
     });
+  }
+
+  private setUpdatePending(pending: boolean) {
+    const value = `${pending}`;
+    if (this.systemVariableService.get("CONTENT_PACK_UPDATE_PENDING") === value) return;
+    this.systemVariableService.set("CONTENT_PACK_UPDATE_PENDING", value);
+    this.frontNeedsReprocess.set(true);
+  }
+
+  /** Reprocess a template's rows, so conditions on the update-pending field are evaluated again */
+  private async reprocess(container: TemplateContainerComponent) {
+    // A reprocess in progress may have read the field before it changed, so reprocess after it
+    await container.waitForRerender();
+    await container.forceRerender(false);
   }
 
   /** Write the state before deleting files, so stored state never points at a deleted version */
