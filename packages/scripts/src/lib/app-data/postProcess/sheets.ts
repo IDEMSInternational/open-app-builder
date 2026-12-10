@@ -5,6 +5,8 @@ import { Logger, recursiveFindByExtension } from "../../../utils";
 
 import { ActiveDeployment } from "../../../commands/deployment/get";
 import { FlowTypes } from "data-models";
+import { buildRemoteContentPacks, writeRemoteContentPacks } from "./remoteContent";
+import packageJSON from "../../../../../../package.json";
 
 interface ISheetsPostProcessorOptions {
   sourceSheetsFolder: string;
@@ -20,6 +22,13 @@ interface ISheetsPostProcessorOptions {
 export class SheetsPostProcessor {
   private activeDeployment = ActiveDeployment.get();
   constructor(private options: ISheetsPostProcessorOptions) {}
+
+  /** `sheets_folders` entries also published as remote content packs */
+  private remoteSources = (this.activeDeployment.google_drive?.sheets_folders || []).filter(
+    (folder) => folder.remote
+  );
+  /** Flows from remote sheets folders, collected while generating contents */
+  private remoteFlows: FlowTypes.FlowTypeWithData[] = [];
 
   public run() {
     const { app_data } = this.activeDeployment;
@@ -42,7 +51,25 @@ export class SheetsPostProcessor {
     this.translationsWriteIndex(sourceTranslationsFolder);
     this.translationsCopyFiles(sourceTranslationsFolder, appTranslationsFolder);
 
+    // Remote content packs (flows also stay in the app bundle)
+    const remoteContentFolder = path.resolve(app_data.output_path, "remote_content");
+    const packs = buildRemoteContentPacks({
+      sources: this.remoteSources,
+      flows: this.remoteFlows,
+      translations: this.readTranslationStrings(appTranslationsFolder),
+      content_version: this.activeDeployment.git?.content_tag_latest || "",
+      app_builder_version: packageJSON.version,
+    });
+    writeRemoteContentPacks(remoteContentFolder, packs);
+
     console.log(chalk.green("Copy Complete"));
+
+    if (this.remoteSources.length > 0 && !this.activeDeployment.remote_content) {
+      Logger.warning({
+        msg1: "Remote sheets folders are set, but config.remote_content is not",
+        msg2: "Content packs are written, but apps only look for them when config.remote_content is set",
+      });
+    }
   }
 
   /**********************************************************************************************************
@@ -75,6 +102,9 @@ export class SheetsPostProcessor {
       const { flow_type, flow_name } = sheetContents;
       this.qualityCheckSheets(contents, sheetContents);
       contents[flow_type][flow_name] = this.extractContentsData(sheetContents);
+      if (this.remoteSources.some((source) => source.name === sheetContents._source?.name)) {
+        this.remoteFlows.push(sheetContents);
+      }
     }
     return contents;
   }
@@ -123,6 +153,19 @@ export class SheetsPostProcessor {
     });
     const TRANSLATIONS_INDEX_PATH = path.resolve(baseFolder, "contents.json");
     fs.writeFileSync(TRANSLATIONS_INDEX_PATH, JSON.stringify(contents, null, 2));
+  }
+
+  /** Read translation strings of every language in the app translations folder */
+  private readTranslationStrings(baseFolder: string) {
+    const translations: { [language_code: string]: { [source_text: string]: string } } = {};
+    if (!fs.existsSync(baseFolder)) return translations;
+    for (const entry of fs.readdirSync(baseFolder, { withFileTypes: true })) {
+      const stringsPath = path.resolve(baseFolder, entry.name, "strings.json");
+      if (entry.isDirectory() && fs.existsSync(stringsPath)) {
+        translations[entry.name] = fs.readJsonSync(stringsPath);
+      }
+    }
+    return translations;
   }
 
   private translationsCopyFiles(sourceFolder: string, targetFolder: string) {
