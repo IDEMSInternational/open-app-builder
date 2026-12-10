@@ -63,6 +63,13 @@ export class SheetsPostProcessor {
     writeRemoteContentPacks(remoteContentFolder, packs);
 
     console.log(chalk.green("Copy Complete"));
+
+    if (this.remoteSources.length > 0 && !this.activeDeployment.remote_content) {
+      Logger.warning({
+        msg1: "Remote sheets folders are set, but config.remote_content is not",
+        msg2: "Content packs are written, but apps only look for them when config.remote_content is set",
+      });
+    }
   }
 
   /**********************************************************************************************************
