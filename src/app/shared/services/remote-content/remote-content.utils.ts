@@ -1,0 +1,84 @@
+import { FlowTypes, IRemoteContentBundle, REMOTE_CONTENT_FLOW_TYPES } from "data-models";
+import type { IContentOverlay } from "../data/app-data.service";
+
+/** Folder (within the deployment's local storage) holding downloaded content packs */
+export const REMOTE_CONTENT_STORAGE_FOLDER = "remote_content";
+
+/** Longest wait for stored packs at startup, which delays globals and translations */
+export const REMOTE_CONTENT_STARTUP_TIMEOUT_MS = 5000;
+
+/**
+ * Compare dot-separated numeric versions, e.g. `0.26.13` or `v1.4`. Missing parts count as 0.
+ * @returns negative if `a` is older, positive if newer, 0 if equal, undefined if either is not
+ * a numeric version
+ */
+export function compareVersions(a: string, b: string): number | undefined {
+  const partsA = parseVersion(a);
+  const partsB = parseVersion(b);
+  if (!partsA || !partsB) return undefined;
+  for (let i = 0; i < Math.max(partsA.length, partsB.length); i++) {
+    const diff = (partsA[i] ?? 0) - (partsB[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+function parseVersion(version: string) {
+  const match = `${version ?? ""}`.trim().match(/^v?(\d+(?:\.\d+)*)$/);
+  return match ? match[1].split(".").map(Number) : undefined;
+}
+
+/**
+ * Reason a stored pack must not be applied by this app, or undefined if it can be.
+ * A pack built from older content than the app's bundled content would undo newer content.
+ */
+export function getRemoteContentSkipReason(
+  pack: Pick<IRemoteContentBundle, "content_version" | "min_app_version">,
+  app: { appVersion: string; contentVersion: string }
+): string | undefined {
+  const { content_version, min_app_version } = pack;
+  if (min_app_version) {
+    const comparison = compareVersions(app.appVersion, min_app_version);
+    if (comparison === undefined || comparison < 0) {
+      return `requires app version ${min_app_version} (app is ${app.appVersion})`;
+    }
+  }
+  if (content_version && app.contentVersion) {
+    const comparison = compareVersions(content_version, app.contentVersion);
+    if (comparison !== undefined && comparison < 0) {
+      return `content version ${content_version} is older than bundled ${app.contentVersion}`;
+    }
+  }
+  return undefined;
+}
+
+/** Check that parsed json has the shape of a bundle for the given pack */
+export function isRemoteContentBundle(value: any, pack: string): value is IRemoteContentBundle {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    value.pack === pack &&
+    isPlainObject(value.contents) &&
+    isPlainObject(value.sheets) &&
+    isPlainObject(value.translations)
+  );
+}
+
+function isPlainObject(value: unknown) {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+/** Prepare a bundle for registration, keeping only the flow types a pack may contain */
+export function toContentOverlay(bundle: IRemoteContentBundle, version: string): IContentOverlay {
+  const contents: IContentOverlay["contents"] = {};
+  const sheets: IContentOverlay["sheets"] = {};
+  for (const [flow_type, entries] of Object.entries(bundle.contents)) {
+    if (!REMOTE_CONTENT_FLOW_TYPES.includes(flow_type as FlowTypes.FlowType)) {
+      console.warn(`[REMOTE CONTENT] ${bundle.pack}: ignoring unsupported ${flow_type} flows`);
+      continue;
+    }
+    contents[flow_type] = entries;
+    sheets[flow_type] = bundle.sheets[flow_type] || {};
+  }
+  return { pack: bundle.pack, version, contents, sheets, translations: bundle.translations };
+}

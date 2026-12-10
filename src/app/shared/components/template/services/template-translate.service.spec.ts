@@ -5,6 +5,8 @@ import { MockAppDataService } from "src/app/shared/services/data/app-data.servic
 import { AppConfigService } from "src/app/shared/services/app-config/app-config.service";
 import { MockAppConfigService } from "src/app/shared/services/app-config/app-config.service.mock.spec";
 import { SystemVariableService } from "src/app/shared/services/system-variable/system-variable.service";
+import { RemoteContentService } from "src/app/shared/services/remote-content/remote-content.service";
+import { MockRemoteContentService } from "src/app/shared/services/remote-content/remote-content.service.mock.spec";
 
 const MOCK_DATA_LIST_ROWS = [
   {
@@ -54,10 +56,16 @@ export class MockTemplateTranslateService implements Partial<TemplateTranslateSe
  */
 describe("TemplateTranslateService", () => {
   let service: TemplateTranslateService;
+  let resolveRemoteContent: (ready: boolean) => void;
 
   beforeEach(() => {
+    const remoteContentReady = new Promise<boolean>((resolve) => (resolveRemoteContent = resolve));
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: RemoteContentService,
+          useValue: new MockRemoteContentService(remoteContentReady),
+        },
         {
           provide: AppDataService,
           useValue: new MockAppDataService(
@@ -84,6 +92,17 @@ describe("TemplateTranslateService", () => {
 
   it("should be created", () => {
     expect(service).toBeTruthy();
+  });
+
+  it("loads translation strings only after remote content is applied", async () => {
+    const appDataService = TestBed.inject(AppDataService);
+    spyOn(appDataService, "getTranslationStrings").and.callThrough();
+    const ready = service.ready();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(appDataService.getTranslationStrings).not.toHaveBeenCalled();
+    resolveRemoteContent(true);
+    await ready;
+    expect(appDataService.getTranslationStrings).toHaveBeenCalledWith("en_mock");
   });
 
   it("Updates translation_strings on language set", async () => {

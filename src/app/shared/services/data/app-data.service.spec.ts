@@ -1,9 +1,9 @@
 import { TestBed } from "@angular/core/testing";
 
-import { provideHttpClientTesting } from "@angular/common/http/testing";
+import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 
 import { AppDataVariableService } from "./app-data-variable.service";
-import { AppDataService, IAppDataCache } from "./app-data.service";
+import { AppDataService, IAppDataCache, IContentOverlay } from "./app-data.service";
 import { MockAppDataVariableService } from "./app-data-variable.service.spec";
 import { ErrorHandlerService } from "../error-handler/error-handler.service";
 import { MockErrorHandlerService } from "../error-handler/error-handler.service.mock.spec";
@@ -91,17 +91,42 @@ const CONTENTS_MOCK: ISheetContents = {
   },
   data_pipe: {},
   generator: {},
-  global: {},
+  global: {
+    global_a: { flow_name: "global_a", flow_type: "global" },
+    global_c: { flow_name: "global_c", flow_type: "global" },
+  },
   template: {},
   tour: {},
 };
 
+const GLOBALS_MOCK_DATA: Partial<IAppDataCache> = {
+  global: {
+    global_a: {
+      flow_name: "global_a",
+      flow_type: "global",
+      rows: [{ type: "declare_global_constant", name: "a", value: "bundled" }],
+    },
+    global_c: {
+      flow_name: "global_c",
+      flow_type: "global",
+      rows: [{ type: "declare_global_constant", name: "c", value: "bundled" }],
+    },
+  },
+};
+
+/** Deep copy, as overlays modify contents and cache in place */
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
 /** Use an extended service for testing to allow override of protected variables */
 @Injectable({ providedIn: "root" })
 class AppDataServiceExtended extends AppDataService {
-  protected sheetContents = CONTENTS_MOCK;
-  protected translationContents = {};
-  public appDataCache = { ...DATA_CACHE_CLEAN, ...SPEC_MOCK_DATA };
+  protected sheetContents = clone(CONTENTS_MOCK);
+  protected translationContents: any = {};
+  public appDataCache = clone({ ...DATA_CACHE_CLEAN, ...SPEC_MOCK_DATA, ...GLOBALS_MOCK_DATA });
+
+  public setTranslationContents(contents: any) {
+    this.translationContents = contents;
+  }
 
   constructor(
     http: HttpClient,
@@ -156,4 +181,140 @@ describe("AppDataService", () => {
     expect(data.rows?.[0].id).toEqual("c_id1");
   });
   // TODO - add public method tests
+
+  describe("content overlay", () => {
+    const globalFlow = (flow_name: string, value: string) => ({
+      flow_name,
+      flow_type: "global" as const,
+      rows: [{ type: "declare_global_constant", name: flow_name, value }],
+    });
+
+    const overlay = (partial: Partial<IContentOverlay>): IContentOverlay => ({
+      pack: "pack_1",
+      version: "v1",
+      contents: {},
+      sheets: {},
+      translations: {},
+      ...partial,
+    });
+
+    it("replaces a bundled flow, including one already loaded", async () => {
+      service.registerContentOverlay(
+        overlay({
+          contents: { global: { global_a: { flow_name: "global_a", flow_type: "global" } } },
+          sheets: { global: { global_a: globalFlow("global_a", "remote") } },
+        })
+      );
+      const flow = await service.getSheet("global", "global_a");
+      expect(flow.rows[0].value).toEqual("remote");
+    });
+
+    it("tags overlaid contents entries with their pack", () => {
+      service.registerContentOverlay(
+        overlay({
+          contents: { global: { global_a: { flow_name: "global_a", flow_type: "global" } } },
+          sheets: { global: { global_a: globalFlow("global_a", "remote") } },
+        })
+      );
+      const entry = service.listSheetsByTypeHashmap("global").global_a;
+      expect(entry._remote).toEqual({ pack: "pack_1", version: "v1" });
+    });
+
+    it("adds new flows in the order the sync would list them", async () => {
+      service.registerContentOverlay(
+        overlay({
+          contents: {
+            global: {
+              global_b: { flow_name: "global_b", flow_type: "global" },
+              global_d: { flow_name: "global_d", flow_type: "global" },
+            },
+          },
+          sheets: {
+            global: {
+              global_b: globalFlow("global_b", "remote"),
+              global_d: globalFlow("global_d", "remote"),
+            },
+          },
+        })
+      );
+      const names = service.listSheetsByType("global").map((flow) => flow.flow_name);
+      expect(names).toEqual(["global_a", "global_b", "global_c", "global_d"]);
+      expect(service.hasFlow("global", "global_b")).toBeTrue();
+      const flow = await service.getSheet("global", "global_b");
+      expect(flow.rows[0].value).toEqual("remote");
+    });
+
+    it("keeps the position of a replaced flow", () => {
+      service.registerContentOverlay(
+        overlay({
+          contents: { global: { global_a: { flow_name: "global_a", flow_type: "global" } } },
+          sheets: { global: { global_a: globalFlow("global_a", "remote") } },
+        })
+      );
+      const names = service.listSheetsByType("global").map((flow) => flow.flow_name);
+      expect(names).toEqual(["global_a", "global_c"]);
+    });
+
+    it("skips contents entries without flow data", () => {
+      service.registerContentOverlay(
+        overlay({
+          contents: { global: { global_x: { flow_name: "global_x", flow_type: "global" } } },
+        })
+      );
+      expect(service.hasFlow("global", "global_x")).toBeFalse();
+    });
+
+    it("keeps data list aliases and overrides working", async () => {
+      service.registerContentOverlay(
+        overlay({
+          contents: {
+            data_list: {
+              flow_e: {
+                flow_name: "flow_e",
+                flow_type: "data_list",
+                data_list_name: "alias_e",
+              },
+              flow_f: {
+                flow_name: "flow_f",
+                flow_type: "data_list",
+                _overrides: { flow_a: "true" },
+              },
+            },
+          },
+          sheets: {
+            data_list: {
+              flow_e: {
+                flow_name: "flow_e",
+                flow_type: "data_list",
+                data_list_name: "alias_e",
+                rows: [{ id: "e_id1" }],
+              },
+              flow_f: { flow_name: "flow_f", flow_type: "data_list", rows: [{ id: "f_id1" }] },
+            },
+          },
+        })
+      );
+      expect(service.hasFlow("data_list", "alias_e")).toBeTrue();
+      const aliased = await service.getSheet("data_list", "alias_e");
+      expect(aliased.rows[0].id).toEqual("e_id1");
+      const overridden = await service.getSheet("data_list", "flow_f");
+      expect(overridden.rows[0].id).toEqual("a_id1");
+    });
+
+    it("returns overlay translation strings for a language with no bundled file", async () => {
+      service.registerContentOverlay(overlay({ translations: { es: { Hello: "Hola" } } }));
+      expect(await service.getTranslationStrings("es")).toEqual({ Hello: "Hola" });
+    });
+
+    it("merges overlay translation strings over bundled ones", async () => {
+      service.setTranslationContents({ es: { filename: "es/strings.json" } });
+      service.registerContentOverlay(overlay({ translations: { es: { Hello: "Hola!" } } }));
+      const stringsPromise = service.getTranslationStrings("es");
+      const httpTesting = TestBed.inject(HttpTestingController);
+      httpTesting
+        .expectOne("assets/app_data/translations/es/strings.json")
+        .flush({ Hello: "Hola", Goodbye: "Adiós" });
+      expect(await stringsPromise).toEqual({ Hello: "Hola!", Goodbye: "Adiós" });
+    });
+  });
 });

@@ -1,0 +1,107 @@
+import { Injectable } from "@angular/core";
+import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
+import { DeploymentService } from "../deployment/deployment.service";
+import { REMOTE_CONTENT_STORAGE_FOLDER } from "./remote-content.utils";
+
+/** A stored version of a content pack */
+export interface IStoredContentPackVersion {
+  version: string;
+  content_version: string;
+  min_app_version?: string;
+  stored_at: string;
+}
+
+/** Which stored version of each pack is applied, and which applies from the next launch */
+export interface IRemoteContentState {
+  packs: {
+    [pack: string]: { active?: IStoredContentPackVersion; pending?: IStoredContentPackVersion };
+  };
+}
+
+/**
+ * Stores downloaded content packs with Capacitor Filesystem, in the app's data directory on native
+ * and IndexedDB on web. Layout, within the deployment folder:
+ * ```
+ * remote_content/state.json
+ * remote_content/{pack}/{version}/bundle.json
+ * ```
+ */
+@Injectable({ providedIn: "root" })
+export class RemoteContentStoreService {
+  constructor(private deploymentService: DeploymentService) {}
+
+  private get baseFolder() {
+    return `${this.deploymentService.config.name}/${REMOTE_CONTENT_STORAGE_FOLDER}`;
+  }
+
+  /** Read the stored state, or an empty state if none is stored or it cannot be read */
+  public async readState(): Promise<IRemoteContentState> {
+    const text = await this.readText("state.json");
+    if (text) {
+      try {
+        const state = JSON.parse(text);
+        if (state?.packs && typeof state.packs === "object") return state;
+      } catch (error) {
+        console.error("[REMOTE CONTENT] Stored state is not valid json", error);
+      }
+    }
+    return { packs: {} };
+  }
+
+  public async writeState(state: IRemoteContentState) {
+    await this.writeText("state.json", JSON.stringify(state));
+  }
+
+  /** Read a stored bundle as parsed json, or null if missing or not valid json */
+  public async readBundle(pack: string, version: string): Promise<unknown> {
+    const text = await this.readText(this.getBundlePath(pack, version));
+    if (!text) return null;
+    try {
+      return JSON.parse(text);
+    } catch (error) {
+      console.error(`[REMOTE CONTENT] Stored bundle ${pack} ${version} is not valid json`, error);
+      return null;
+    }
+  }
+
+  /** Delete a stored version of a pack. Failures are logged, not thrown */
+  public async deleteVersion(pack: string, version: string) {
+    try {
+      await Filesystem.rmdir({
+        path: `${this.baseFolder}/${pack}/${version}`,
+        directory: Directory.Data,
+        recursive: true,
+      });
+    } catch (error) {
+      console.warn(`[REMOTE CONTENT] Could not delete ${pack} ${version}`, error);
+    }
+  }
+
+  private getBundlePath(pack: string, version: string) {
+    return `${pack}/${version}/bundle.json`;
+  }
+
+  private async readText(path: string): Promise<string | null> {
+    try {
+      const { data } = await Filesystem.readFile({
+        path: `${this.baseFolder}/${path}`,
+        directory: Directory.Data,
+        encoding: Encoding.UTF8,
+      });
+      return typeof data === "string" ? data : await data.text();
+    } catch {
+      // Missing files throw, and are expected until a pack is downloaded
+      return null;
+    }
+  }
+
+  private async writeText(path: string, data: string) {
+    await Filesystem.writeFile({
+      path: `${this.baseFolder}/${path}`,
+      directory: Directory.Data,
+      encoding: Encoding.UTF8,
+      data,
+      recursive: true,
+    });
+  }
+}

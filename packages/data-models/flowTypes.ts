@@ -52,6 +52,8 @@ export namespace FlowTypes {
     _overrides?: {
       [templatename: string]: any; // override condition
     };
+    /** Remote content pack that replaced or added this flow at runtime */
+    _remote?: { pack: string; version: string };
     /** flow source metdata */
     _source?: {
       /** Name of input source, e.g. folder name */

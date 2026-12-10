@@ -105,6 +105,21 @@ export interface IDeploymentRuntimeConfig {
     folderName: string;
   };
 
+  /**
+   * Remote content packs: flows from `google_drive.sheets_folders` entries marked `remote: true`,
+   * published to storage and applied on the next launch after download.
+   * Requires the chosen provider to be initialised elsewhere in this config.
+   */
+  remote_content?: {
+    provider: "supabase" | "firebase";
+    /** Supabase Storage bucket name. Ignored by the Firebase provider, as for `remote_assets` */
+    bucketName?: string;
+    /** Path prefix inside the bucket for all content pack files */
+    folderName: string;
+    /** Names of the deployment's content packs, generated from the remote `sheets_folders` entries */
+    _packs?: string[];
+  };
+
   /** 3rd party integration for remote functions. Default enabled with firebase provider */
   remote_functions?: {
     provider: "firebase";
@@ -135,6 +150,20 @@ export interface IAssetSource {
   name: string;
   /** if true, the assets from this folder are treated as an asset pack to be uploaded to remote storage */
   remote?: boolean;
+}
+
+export interface ISheetsSource {
+  /** gdrive id from end of url */
+  id: string;
+  /** local name for download */
+  name: string;
+  /**
+   * if true, the flows from this folder are also published as a remote content pack named `name`
+   * (see `remote_content`). They stay in the app bundle as well.
+   */
+  remote?: boolean;
+  /** Lowest app-builder version that may apply the remote content pack. Not checked if unset */
+  min_app_version?: string;
 }
 
 /** Match a Canto custom field value */
@@ -228,7 +257,7 @@ interface IDeploymentCoreConfig {
     /** @deprecated Use `sheets_folders` array instead */
     sheets_folder_ids?: string[];
     /** gdrive id from end of url and local name for download */
-    sheets_folders?: { id: string; name: string }[];
+    sheets_folders?: ISheetsSource[];
     /** @deprecated Use `assets_folders` array instead */
     assets_folder_id?: string;
     /** @deprecated Use `assets_folders` array instead */
