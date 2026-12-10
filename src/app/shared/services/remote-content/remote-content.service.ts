@@ -53,8 +53,9 @@ export class RemoteContentService extends AsyncServiceBase {
   private provider?: IRemoteAssetProvider;
   /** Serialises work that reads and writes the stored state */
   private storeQueue: Promise<unknown> = Promise.resolve();
-  /** Set when the update-pending field changes, until the template in front is reprocessed */
-  private frontNeedsReprocess = signal(false);
+  /** Templates open when the update-pending field changed, reprocessed when next in front */
+  private staleTemplates = new WeakSet<TemplateContainerComponent>();
+  private staleChanged = signal(0);
 
   constructor(
     private appDataService: AppDataService,
@@ -71,14 +72,14 @@ export class RemoteContentService extends AsyncServiceBase {
     this.registerInitFunction(this.initialise);
     // `front` is unset until a template has rendered in front, so this also waits for that
     effect(() => {
+      this.staleChanged();
       const front = this.templateLifecycleService.front();
-      if (!front || !this.frontNeedsReprocess()) return;
-      untracked(() => {
-        this.frontNeedsReprocess.set(false);
+      if (!front || !this.staleTemplates.delete(front)) return;
+      untracked(() =>
         this.reprocess(front).catch((error) =>
           console.error("[REMOTE CONTENT] Failed to reprocess template", error)
-        );
-      });
+        )
+      );
     });
   }
 
@@ -404,7 +405,10 @@ export class RemoteContentService extends AsyncServiceBase {
     const value = `${pending}`;
     if (this.systemVariableService.get("CONTENT_PACK_UPDATE_PENDING") === value) return;
     this.systemVariableService.set("CONTENT_PACK_UPDATE_PENDING", value);
-    this.frontNeedsReprocess.set(true);
+    for (const container of this.templateLifecycleService.containers()) {
+      this.staleTemplates.add(container);
+    }
+    this.staleChanged.update((count) => count + 1);
   }
 
   /** Reprocess a template's rows, so conditions on the update-pending field are evaluated again */

@@ -134,12 +134,14 @@ describe("RemoteContentService", () => {
   let systemVariables: Record<string, string>;
   let actionHandlers: Record<string, (action: FlowTypes.TemplateRowAction) => Promise<unknown>>;
   let front: WritableSignal<TemplateContainerComponent | undefined>;
+  let containers: WritableSignal<TemplateContainerComponent[]>;
 
   beforeEach(() => {
     appData = jasmine.createSpyObj<AppDataService>("AppDataService", ["registerContentOverlay"]);
     systemVariables = {};
     actionHandlers = {};
     front = signal(undefined);
+    containers = signal([]);
   });
 
   /** Offline unless a provider is given, so startup tests only see startup reads and writes */
@@ -162,7 +164,7 @@ describe("RemoteContentService", () => {
           {
             register: (handlers: typeof actionHandlers) => Object.assign(actionHandlers, handlers),
           } as unknown as TemplateActionRegistry,
-          { front } as unknown as TemplateLifecycleService,
+          { front, containers } as unknown as TemplateLifecycleService,
           TestBed.inject(NgZone),
           TestBed.inject(Injector)
         )
@@ -512,18 +514,26 @@ describe("RemoteContentService", () => {
     });
   });
 
-  describe("template in front", () => {
+  describe("open templates", () => {
     let container: jasmine.SpyObj<TemplateContainerComponent>;
+    let stack: jasmine.SpyObj<TemplateContainerComponent>;
+    /** Open a template in front, above any already open */
+    const show = (template: TemplateContainerComponent) => {
+      containers.update((open) => [...open, template]);
+      front.set(template);
+    };
 
     beforeEach(() => {
-      container = jasmine.createSpyObj<TemplateContainerComponent>("TemplateContainerComponent", {
-        waitForRerender: Promise.resolve(false),
-        forceRerender: Promise.resolve(),
-      });
+      [container, stack] = ["page", "stack"].map((name) =>
+        jasmine.createSpyObj<TemplateContainerComponent>(name, {
+          waitForRerender: Promise.resolve(false),
+          forceRerender: Promise.resolve(),
+        })
+      );
     });
 
-    it("is reprocessed when a download makes an update pending", async () => {
-      front.set(container);
+    it("are reprocessed when a download makes an update pending", async () => {
+      show(container);
       const { files } = publish(bundle("pack_1", "1.0.1"));
       const store = new MockRemoteContentStore({ packs: {} });
       await createService(store, config(), new MockRemoteAssetProvider(files)).ready();
@@ -533,7 +543,8 @@ describe("RemoteContentService", () => {
       expect(container.forceRerender).toHaveBeenCalledOnceWith(false);
     });
 
-    it("is reprocessed once rendered, when the download finishes during its first render", async () => {
+    it("are reprocessed once rendered, when the download finishes during their first render", async () => {
+      containers.set([container]);
       const { files } = publish(bundle("pack_1", "1.0.1"));
       const store = new MockRemoteContentStore({ packs: {} });
       await createService(store, config(), new MockRemoteAssetProvider(files)).ready();
@@ -545,11 +556,11 @@ describe("RemoteContentService", () => {
       expect(container.forceRerender).toHaveBeenCalledOnceWith(false);
     });
 
-    it("is reprocessed after a reprocess already in progress", async () => {
+    it("are reprocessed after a reprocess already in progress", async () => {
       const order: string[] = [];
       container.waitForRerender.and.callFake(async () => !!order.push("wait"));
       container.forceRerender.and.callFake(async () => void order.push("reprocess"));
-      front.set(container);
+      show(container);
       const { files } = publish(bundle("pack_1", "1.0.1"));
       const store = new MockRemoteContentStore({ packs: {} });
       await createService(store, config(), new MockRemoteAssetProvider(files)).ready();
@@ -559,8 +570,45 @@ describe("RemoteContentService", () => {
       expect(order).toEqual(["wait", "reprocess"]);
     });
 
-    it("is not reprocessed when the update-pending field does not change", async () => {
+    it("are reprocessed when next in front, e.g. a page under a nav stack", async () => {
+      show(container);
+      show(stack);
+      const { files } = publish(bundle("pack_1", "1.0.1"));
+      const store = new MockRemoteContentStore({ packs: {} });
+      await createService(store, config(), new MockRemoteAssetProvider(files)).ready();
+      await settle();
+      TestBed.tick();
+      await settle();
+      expect(stack.forceRerender).toHaveBeenCalledOnceWith(false);
+      expect(container.forceRerender).not.toHaveBeenCalled();
+      containers.set([container]);
       front.set(container);
+      TestBed.tick();
+      await settle();
+      expect(container.forceRerender).toHaveBeenCalledOnceWith(false);
+      front.set(undefined);
+      TestBed.tick();
+      front.set(container);
+      TestBed.tick();
+      await settle();
+      expect(container.forceRerender).toHaveBeenCalledTimes(1);
+    });
+
+    it("opened after the update-pending field changed are not reprocessed", async () => {
+      const { files } = publish(bundle("pack_1", "1.0.1"));
+      const store = new MockRemoteContentStore({ packs: {} });
+      await createService(store, config(), new MockRemoteAssetProvider(files)).ready();
+      await settle();
+      TestBed.tick();
+      show(container);
+      TestBed.tick();
+      await settle();
+      expect(systemVariables.CONTENT_PACK_UPDATE_PENDING).toEqual("true");
+      expect(container.forceRerender).not.toHaveBeenCalled();
+    });
+
+    it("are not reprocessed when the update-pending field does not change", async () => {
+      show(container);
       const v1 = publish(bundle("pack_1"));
       const store = new MockRemoteContentStore(
         { packs: { pack_1: { active: stored(v1.version) } } },
