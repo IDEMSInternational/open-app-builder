@@ -94,6 +94,8 @@ Docs to point authors at: `documentation/docs/authors/` (quickstart, `actions.md
 | Loop condition/toggle true for every item, only with text values | `@fields.@item.x == @item.y` compares unquoted text | below: Loops |
 | A counter jumps or a sum looks like "011" | `+` on a `set_local`/`set_field` value that is text | below: Variables |
 | Character in a speech bubble faces the wrong way | text_bubble mirrors right-side speakers | below: Layout |
+| New module/list stays English after a translation round | its subtype folder isn't in translator_settings.json CoreGroups | below: Translations |
+| "Unused Assets" report lists an asset that is in use | several paths in one cell, or used only in config.ts | below: Workbooks |
 
 ## Authoring gotchas (tell authors proactively)
 
@@ -134,16 +136,23 @@ becoming `click`, `_list`/`_collection` separator heuristics — are in `authori
   `prep_<id>_articles` in error.log), and a content-list row whose tab was renamed only gives a
   "No Contents: <name>" warning. Splitting a module (`_f`/`_m`, `_p1`/`_p2`) needs one tab per new ID.
   (found 2026-10-21: kids_teens_mx module restructure, 85 of 98 modules without articles)
-  - **A `@default` first row fills empty cells in the rest of the tab.** If the first row's id is `@default`,
+- **A `@default` first row fills empty cells in the rest of the tab.** If the first row's id is `@default`,
   its values are copied into every row where that cell is empty (`default.parser.ts`
   `processRowDefaultValues`). It only matters if it holds values other rows rely on; GPI Sidekick fails on an
   empty one (`appendTable` with `number[]`, doc stops after "@default"). (verified 2026-11-24: MX/PA
   `*_articles` held only `nested: FALSE`, safe to remove; `check_in`, `hp_check_in`, `hp_challenges` hold content)
-  - **A data pipe can read lists from any workbook in the deployment.** `data_pipe.parser.ts`
+- **A data pipe can read lists from any workbook in the deployment.** `data_pipe.parser.ts`
   `loadInputSources` gets every processed data list, and the pipe waits and retries if an input isn't
   processed yet, so a pipe can live in a shared workbook and build from each deployment's own list (e.g.
   `courses`). If the input doesn't exist, the output list is missing with only "Max defer limit reached"
   in error.log. (verified 2026-11-24: certificate_tracking from courses)
+- **The "Unused Assets" report can list assets that are in use.** `AssetsSummaryReport`
+  (`report/reporters/asset-summary.ts`) only counts a string cell whose whole value ends in a known asset
+  extension, and never reads `config.ts`. So several paths in one cell (`a.webp; b.webp`) are flagged as
+  unused (and the joined string as missing), as are assets only named in the config (app icon
+  `logo_asset_path`, `web.favicon_asset`). Before deleting, grep `app_data/sheets` and `config.ts` for each
+  file name; delete in Canto, not only in the repo, or the next sync restores it. (verified 2026-12-09:
+  kids_teens_mx `unlock_play_animation_assets` rewards, `icon-foreground.png`)
 
 ### Overriding shared tabs, globals and data lists
 
@@ -205,6 +214,11 @@ becoming `click`, `_list`/`_collection` separator heuristics — are in `authori
   do not run. Use `set_field`, `set_data`, `add_data`, `go_to`, `nav_stack` etc., and keep values static,
   since they may be evaluated when the notification is created rather than when it's tapped. The variable
   holding the list must be named `…_action_list` to parse. (verified 2026-09-21)
+- **A campaign row's `sent` actions only run at the next app start.** `handleUnprocessedNotifications`
+  (`local-notification.service.ts`) stamps notifications that are already due only during startup, and only
+  those reach `handledTriggeredNotifications` (`campaign.service.ts`) with trigger `sent`. A tap runs only
+  `click` actions. So a field set by `sent | set_field` (and a deactivation condition on it) stays unchanged
+  until the app is closed and reopened, debug sends included. (verified 2026-11-27: MX positive_reinforcement)
 
 ### Variables, fields and inputs
 
@@ -250,7 +264,7 @@ becoming `click`, `_list`/`_collection` separator heuristics — are in `authori
   plain values (`TRUE`, `0`) are not, so `set_local` on those sticks. To latch a formula, add a plain
   variable (`x_latched: FALSE`), `set_local` that, and read it in the formula (`… || @local.x_latched`).
   (verified 2026-11-24: onboarding_loading `ask_po`, question bars swapped for the plain bars)
-  
+
 ### Loops and `data_items`
 
 - **`SyntaxError: Mismatched Bracket: }` with `{@items[0}].…` in the console = a `data_items` row matched
@@ -319,6 +333,12 @@ becoming `click`, `_list`/`_collection` separator heuristics — are in `authori
 
 ### Layout and components
 
+- **Prefer `parameter_list` over `style_list`; if you must use `style_list`, use theme variables.** A
+  `style_list` value is applied inline as written (`display-group.component.html`), so hex colours and px
+  sizes ignore the theme (other deployments, dark mode) and the device text size. Use a component parameter
+  where one exists (`style: column`, button `style:`), else `var(--ion-color-primary)`,
+  `var(--regular-padding)`/`--small-margin`…, `var(--font-size-text-small)` (`src/theme/variables.scss`).
+  (agreed 2026-12-09)
 - **Layout settings can be changed for a single page.** In the workbook's `contents` tab, a page's
   `parameter_list` can set any app-config value for that page only: `app_config.APP_FOOTER_DEFAULTS.template:
   false;` hides the footer there, and `app_config.APP_FOOTER_DEFAULTS.template: footer;` shows it when the
@@ -364,6 +384,13 @@ becoming `click`, `_list`/`_collection` separator heuristics — are in `authori
   `--text-px` (`src/theme/_text-size.scss`), but a `style_list` value is applied as written. Use a theme size
   (`font-size: var(--font-size-text-small)`) or `calc(15 * var(--text-px))`, and the same for `line-height`.
   (found 2026-11-30: MX `no_more_reprints` `title_2` and 4 more rows)
+- **A display group's `style_list` is applied twice: to the row's outer element and to its inner wrapper.**
+  `TemplateComponent.setStyleList` (`template-component.ts`) styles the host and `display-group.component.html`
+  styles `.display-group-wrapper`, so padding, margin and box-shadow count twice (a card inside a card).
+  For `sticky` groups the host is the placeholder left in the page: only `background`/`border` are
+  cleared there (`makeStickyHostTransparent`), so a `box-shadow` draws an empty outline in the page.
+  Halve padding on normal groups; on sticky groups use a border instead of a shadow.
+  (verified 2026-11-25: onboarding_download_problem panel)
 
 ### Translations
 
@@ -385,6 +412,15 @@ becoming `click`, `_list`/`_collection` separator heuristics — are in `authori
   The "translation sync" action does **not** commit to main — it opens a PR (branch `create-pull-request/patch`)
   whose Deployment Preview run is green before merge. Locally on `main` the strings stay English until that PR
   is merged or checked out. (verified 2026-10-16: kids_teens_my PR #281)
+- **Strings are extracted from the synced `app_data/sheets`, filtered by `translator_settings.json`.** The
+  deployment's "Upload source strings" action (`translations_up.yml` → open-app-builder-actions →
+  idems_translation `prepare_for_translation.py`) reads only what the sync wrote: draft tabs, tabs with an
+  empty status and tabs missing from `==content_list==` are never converted (`applyFlowFilters`,
+  `mergeContentsSheet` in `convert/index.ts`), so never extracted. In `CoreGroups`, files directly under each
+  flow-type folder are included, but `flow_subtype` subfolders only if listed, and unlisted flow types are
+  skipped. A released flow with a new subtype therefore stays English until it is added there.
+  Extracted: template/global `value` (not `parameter_list`, not media/`template`/`display_group` rows),
+  data_list `_translatedFields`, tour `title`/`message_text`. (verified 2026-11-26: ZA translator_settings)
 
 ### Testing on a device
 
