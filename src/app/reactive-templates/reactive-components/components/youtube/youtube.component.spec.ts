@@ -82,6 +82,7 @@ describe("Reactive YoutubeComponent", () => {
 
     expect(iframe().src).toContain("https://www.youtube-nocookie.com/embed/YE7VzlLtp-4");
     expect(new URL(iframe().src).searchParams.get("hl")).toBe("en");
+    expect(iframe().getAttribute("allow")).toContain("clipboard-write");
     expect(container().getAttribute("data-orientation")).toBe("landscape");
   });
 
