@@ -14,6 +14,6 @@ export class SetGlobalComponent extends RowBaseComponent<null> implements IActio
   protected override storeType: StoreType = "global";
 
   async execute(): Promise<void> {
-    this.setExpression(this.row().value);
+    await this.setExpression(this.row().value);
   }
 }

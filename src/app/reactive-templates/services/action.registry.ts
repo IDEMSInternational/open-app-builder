@@ -1,10 +1,20 @@
 import { Injectable } from "@angular/core";
 import { IRow } from "./row.registry";
 
+export type ActionExecutionResult = void | "cancelled";
+
+export interface IActionExecuteOptions {
+  /** Popups resolve when closed: `cancelled` unless they emitted `completed` */
+  waitForPopups?: boolean;
+}
+
 export interface IAction extends IRow {
   init(): void;
   name(): string;
-  execute(params?: IActionParameter[]): Promise<void>;
+  execute(
+    params?: IActionParameter[],
+    options?: IActionExecuteOptions
+  ): Promise<ActionExecutionResult>;
   condition(): boolean;
 }
 

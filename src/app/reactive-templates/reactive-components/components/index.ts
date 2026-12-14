@@ -26,6 +26,7 @@ import { ImageComponent } from "./image/image.component";
 import { VideoComponent } from "./video/video.component";
 import { YoutubeComponent } from "./youtube/youtube.component";
 import { PLH_REACTIVE_COMPONENT_MAP } from "../plh";
+import { OnLeaveComponent } from "./on-leave/on-leave.component";
 
 export const REACTIVE_COMPONENT_MAP = {
   accordion: AccordionComponent,
@@ -38,8 +39,9 @@ export const REACTIVE_COMPONENT_MAP = {
   image: ImageComponent,
   loop: LoopComponent,
   lottie_animation: LottieAnimationComponent,
-  popup: PopupComponent,
   nav: NavComponent,
+  on_leave: OnLeaveComponent,
+  popup: PopupComponent,
   radio_list: RadioListComponent,
   radio_button_grid: RadioButtonGridComponent,
   round_button: RoundButtonComponent,
