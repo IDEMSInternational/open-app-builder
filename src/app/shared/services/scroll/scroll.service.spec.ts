@@ -115,6 +115,8 @@ describe("ScrollService", () => {
     fixtures.appendChild(outside);
     await scroll("top", templateIn(outside));
     expect(page.calls).toEqual([]);
-    expect(console.warn).toHaveBeenCalled();
+    expect(console.warn).toHaveBeenCalledOnceWith(
+      '[SCROLL] - No scroll area around "test_template"'
+    );
   });
 });

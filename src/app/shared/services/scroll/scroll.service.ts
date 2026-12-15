@@ -56,7 +56,10 @@ export class ScrollService extends SyncServiceBase {
       ? templateEl.closest<HTMLElement>(SCROLL_AREA_SELECTOR)
       : this.getVisibleIonContent();
     if (!scrollArea) {
-      console.warn("[SCROLL] - No page, nav stack or pop-up to scroll");
+      const reason = templateEl
+        ? `No scroll area around "${container?.name}"`
+        : "No visible ion-content";
+      console.warn(`[SCROLL] - ${reason}`);
       return;
     }
     if (isIonContent(scrollArea)) {
