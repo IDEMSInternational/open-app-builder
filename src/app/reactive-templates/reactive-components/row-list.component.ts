@@ -6,10 +6,13 @@ import { DebugService } from "../services/debug.service";
 import { RowDebuggerComponent } from "./debug/row-debugger/row-debugger.component";
 import { RowBaseComponent, RowEmitEvent } from "./row-base.component";
 
+/** Unknown row types already reported, so each is only logged once */
+const warnedUnknownTypes = new Set<string>();
+
 @Component({
   selector: "oab-row-list",
   template: `
-    @for (row of rows(); track i; let i = $index) {
+    @for (row of renderableRows(); track i; let i = $index) {
       @let component = getComponent(row);
       @let outletInputs = getOutletInputs(row, i);
 
@@ -31,14 +34,28 @@ export class RowListComponent {
   public rows = input<FlowTypes.TemplateRow[]>([]);
   public emittedValue = output<RowEmitEvent>();
 
+  /** Rows with a known component type. Rows of unknown type are skipped (with a single warning per type) */
+  public readonly renderableRows = computed(() =>
+    this.rows().filter((row) => {
+      if (row.type in REACTIVE_COMPONENT_MAP) return true;
+      if (!warnedUnknownTypes.has(row.type)) {
+        warnedUnknownTypes.add(row.type);
+        console.warn(
+          `[RowListComponent] Unknown row type "${row.type}" (row "${row.name}"), rows of this type will be ignored`
+        );
+      }
+      return false;
+    })
+  );
+
   public readonly initialised = computed(() => {
     // Initially zero rows will be reported we will
     // assume that a list with no rows is not initialised
-    if (this.rows().length === 0) {
+    if (this.renderableRows().length === 0) {
       return false;
     }
 
-    return this.rowsInitialised.size === this.rows().length;
+    return this.rowsInitialised.size === this.renderableRows().length;
   });
 
   private rowsInitialised = new Set<number>();
@@ -57,10 +74,6 @@ export class RowListComponent {
   }
 
   public getComponent(row: FlowTypes.TemplateRow): Type<RowBaseComponent<any>> {
-    if (!(row.type in REACTIVE_COMPONENT_MAP)) {
-      throw new Error(`[RowListComponent] Missing component mapping for row type: ${row.type}`);
-    }
-
     return REACTIVE_COMPONENT_MAP[row.type as keyof typeof REACTIVE_COMPONENT_MAP] as Type<
       RowBaseComponent<any>
     >;
