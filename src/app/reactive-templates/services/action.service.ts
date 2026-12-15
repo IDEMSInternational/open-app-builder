@@ -10,6 +10,9 @@ import { ActionRegistry } from "./action.registry";
 import { RowRegistry } from "./row.registry";
 import { ActionContextService } from "./action-context.service";
 
+/** Chooses which of a trigger's actions run, e.g. by their `trigger_args` */
+export type ActionFilter = (action: FlowTypes.TemplateRowAction) => boolean;
+
 @Injectable({
   providedIn: "root",
 })
@@ -31,9 +34,12 @@ export class ActionService {
   public async handleActions(
     rowComponent: RowBaseComponent<any>,
     trigger: string,
-    namespace: string
+    namespace: string,
+    filter: ActionFilter = () => true
   ) {
-    const actions = rowComponent.row().action_list?.filter((a) => a.trigger === trigger);
+    const actions = rowComponent
+      .row()
+      .action_list?.filter((a) => a.trigger === trigger && filter(a));
 
     if (!actions || !actions.length) return;
 

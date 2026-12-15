@@ -29,7 +29,7 @@ export type RowEmitEvent = { emitValue: string; emitData: any };
 /** Merges component-specific params with BaseParameters, handling null (components with no params) */
 export type MergeParams<TParams> = TParams extends null ? BaseParameters : TParams & BaseParameters;
 import { NamespaceService } from "../services/namespace.service";
-import { ActionService } from "../services/action.service";
+import { ActionFilter, ActionService } from "../services/action.service";
 import { Subscription } from "rxjs";
 import { ActivatedRoute, NavigationEnd, Router } from "@angular/router";
 import { EvaluationService } from "../services/evaluation.service";
@@ -203,10 +203,14 @@ export abstract class RowBaseComponent<TParams extends Parameters | null>
     await this.storeValue();
   }
 
-  public triggerActions(trigger: string) {
-    this.actionService.handleActions(this, trigger, this.namespace());
+  /**
+   * Run the row's actions for a trigger. `filter` chooses some of them,
+   * e.g. by their trigger arguments (`on_progress: 50`)
+   */
+  public triggerActions(trigger: string, filter: ActionFilter = () => true) {
+    this.actionService.handleActions(this, trigger, this.namespace(), filter);
     const emitActions = this.row().action_list?.filter(
-      (a) => a.trigger === trigger && a.action_id === "emit"
+      (a) => a.trigger === trigger && a.action_id === "emit" && filter(a)
     );
 
     for (const action of emitActions ?? []) {
