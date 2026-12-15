@@ -37,7 +37,13 @@ git sparse-checkout set .claude
 ```
 
 Make the edit in the clone, not the person's checkout, which may not have the PR's latest entries. Check there
-for an entry to update rather than duplicate.
+for an entry to update rather than duplicate. Then check the formatting of the whole branch, including others'
+commits; this prints nothing when entries start at column 0 and blank lines are empty (see "Entry format" in
+`AGENTS.md`):
+
+```sh
+grep -rnE '^ +- \*\*|^[[:space:]]+$' .claude AGENTS.md CLAUDE.md
+```
 
 ```sh
 git add .claude AGENTS.md CLAUDE.md

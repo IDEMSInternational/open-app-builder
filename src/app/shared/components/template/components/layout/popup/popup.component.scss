@@ -1,3 +1,5 @@
+@use "/src/theme/text-size";
+
 // Note that --pop-up-background is always defined (populated by theme generation), so no fallback is needed
 // This avoids self-reference when re-defining --ion-background-color below
 $pop-up-background: var(--pop-up-background);
@@ -27,7 +29,8 @@ $pop-up-padding: var(--pop-up-padding, 20px);
     // The container's own padding keeps the content inside the safe area
     max-height: 100%;
     width: var(--content-max-width);
-    padding: 0 max(2rem, var(--pop-up-side-padding));
+    // Fixed, so that the content keeps the screen's width for larger text
+    padding: 0 max(#{text-size.default-rem(2)}, var(--pop-up-side-padding));
     margin: auto;
     padding-top: var(--pop-up-top-padding);
     padding-bottom: var(--pop-up-bottom-padding);
