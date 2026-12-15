@@ -1,0 +1,52 @@
+@if (params.variant.value() === "wheel") {
+  <div
+    class="progress-wheel"
+    role="progressbar"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    [attr.aria-valuenow]="progress()"
+    [attr.data-test]="name()"
+  >
+    <svg viewBox="0 0 36 36" aria-hidden="true">
+      <circle class="track" cx="18" cy="18" r="16" />
+      <circle
+        class="fill"
+        cx="18"
+        cy="18"
+        r="16"
+        [style.stroke-dasharray]="wheelCircumference"
+        [style.stroke-dashoffset]="wheelOffset()"
+      />
+    </svg>
+    @if (params.showPercentage.value()) {
+      <ng-container [ngTemplateOutlet]="percentageTemplate"></ng-container>
+    }
+  </div>
+} @else {
+  <div
+    class="progress-bar"
+    role="progressbar"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    [attr.aria-valuenow]="progress()"
+    [attr.data-test]="name()"
+  >
+    @if (params.showPercentage.value()) {
+      <ng-container [ngTemplateOutlet]="percentageTemplate"></ng-container>
+    }
+    <div class="track">
+      <div class="fill" [style.width.%]="progress()"></div>
+    </div>
+  </div>
+}
+
+<ng-template #percentageTemplate>
+  <!-- Also rendered at 0, hidden, so that its space is kept -->
+  <div class="percentage" aria-hidden="true" [class.hidden]="progress() === 0">
+    @if (isComplete()) {
+      <ion-icon name="checkmark-outline"></ion-icon>
+    } @else {
+      <span>{{ percentage() }}%</span>
+    }
+  </div>
+</ng-template>
