@@ -4,6 +4,7 @@ import * as Sentry from "@sentry/angular";
 import {
   getRemoteContentBundleFileName,
   getRemoteContentManifestFileName,
+  IRemoteContentBundle,
   IRemoteContentManifest,
 } from "data-models";
 import { _wait } from "shared/src/utils/async-utils";
@@ -138,12 +139,15 @@ export class RemoteContentService extends AsyncServiceBase {
 
   /**
    * Activate any pending pack versions that this app can use, then register each pack's active
-   * version. Versions replaced, unusable or of packs no longer configured are deleted once the new
-   * state is stored. Nothing is stored if startup has timed out, as the update check then owns it.
+   * version. Every pack is read before any is registered, and nothing is registered or stored if
+   * startup has timed out by then (the update check then owns the state), so a launch applies all
+   * packs or none. Versions replaced, unusable or of packs no longer configured are deleted once
+   * the new state is stored. A pack whose files could not be read is left as stored.
    */
   private async applyStoredPacks(startup: { timedOut: boolean }) {
     const state = await this.store.readState();
     const obsolete: IPackVersionRef[] = [];
+    const usable: { bundle: IRemoteContentBundle; version: string }[] = [];
     let stateChanged = false;
     for (const [pack, { active, pending }] of Object.entries(state.packs)) {
       if (this.packNames.includes(pack)) continue;
@@ -154,62 +158,75 @@ export class RemoteContentService extends AsyncServiceBase {
       stateChanged = true;
     }
     for (const pack of this.packNames) {
-      const packState = state.packs[pack];
-      if (!packState) continue;
-      let bundle: unknown;
-      if (packState.pending) {
-        const { pending, active } = packState;
-        const pendingBundle = await this.store.readBundle(pack, pending.version);
-        const valid = isRemoteContentBundle(pendingBundle, pack);
-        const skipReason = valid ? this.getSkipReason(pendingBundle) : undefined;
-        if (valid && !skipReason) {
-          if (active && active.version !== pending.version) {
-            obsolete.push({ pack, version: active.version });
-          }
-          packState.active = pending;
-          bundle = pendingBundle;
-        } else {
-          if (valid) {
-            console.warn(
-              `[REMOTE CONTENT] Not activating ${pack} ${pending.version}: ${skipReason}`
-            );
-          } else {
-            console.error(`[REMOTE CONTENT] Pending ${pack} ${pending.version} is invalid`);
-          }
-          if (pending.version !== active?.version) {
-            obsolete.push({ pack, version: pending.version });
-          }
-        }
-        delete packState.pending;
-        stateChanged = true;
+      if (!state.packs[pack]) continue;
+      try {
+        const loaded = await this.loadStoredPack(pack, { ...state.packs[pack] });
+        state.packs[pack] = loaded.packState;
+        obsolete.push(...loaded.obsolete.map((version) => ({ pack, version })));
+        stateChanged ||= loaded.changed;
+        if (loaded.bundle) usable.push({ bundle: loaded.bundle, version: loaded.version });
+      } catch (error) {
+        console.error(`[REMOTE CONTENT] Could not read stored ${pack}`, error);
       }
-      const { active } = packState;
-      if (!active) continue;
-      bundle ??= await this.store.readBundle(pack, active.version);
-      if (!isRemoteContentBundle(bundle, pack)) {
-        console.error(`[REMOTE CONTENT] Stored ${pack} ${active.version} is invalid`);
-        obsolete.push({ pack, version: active.version });
-        delete packState.active;
-        stateChanged = true;
-        continue;
-      }
-      const skipReason = this.getSkipReason(bundle);
-      if (skipReason) {
-        console.warn(`[REMOTE CONTENT] Not applying ${pack}: ${skipReason}`);
-        continue;
-      }
-      if (startup.timedOut) continue;
-      this.appDataService.registerRemoteContentPack(
-        filterSupportedFlowTypes(bundle),
-        active.version
-      );
-      this.activePacks.push({ pack, version: active.version });
-      console.log(`[REMOTE CONTENT] Applied ${pack} ${active.version}`);
     }
-    if (stateChanged && !startup.timedOut) {
+    if (startup.timedOut) return;
+    for (const { bundle, version } of usable) {
+      this.appDataService.registerRemoteContentPack(filterSupportedFlowTypes(bundle), version);
+      this.activePacks.push({ pack: bundle.pack, version });
+      console.log(`[REMOTE CONTENT] Applied ${bundle.pack} ${version}`);
+    }
+    if (stateChanged) {
       // Not awaited: startup only needs the packs registered
       void this.enqueue(() => this.storeState(state, obsolete));
     }
+  }
+
+  /**
+   * Activate a pack's pending version if this app can use it, and read the bundle to apply.
+   * Updates `packState` in place. Throws if a stored file could not be read.
+   */
+  private async loadStoredPack(pack: string, packState: IRemoteContentState["packs"][string]) {
+    const obsolete: string[] = [];
+    let changed = false;
+    let bundle: unknown;
+    const { pending } = packState;
+    if (pending) {
+      const pendingBundle = await this.store.readBundle(pack, pending.version);
+      const valid = isRemoteContentBundle(pendingBundle, pack);
+      const skipReason = valid ? this.getSkipReason(pendingBundle) : undefined;
+      if (valid && !skipReason) {
+        const { active } = packState;
+        if (active && active.version !== pending.version) obsolete.push(active.version);
+        packState.active = pending;
+        bundle = pendingBundle;
+      } else {
+        if (skipReason) {
+          console.warn(`[REMOTE CONTENT] Not activating ${pack} ${pending.version}: ${skipReason}`);
+        } else {
+          console.error(
+            `[REMOTE CONTENT] Pending ${pack} ${pending.version} is missing or invalid`
+          );
+        }
+        if (pending.version !== packState.active?.version) obsolete.push(pending.version);
+      }
+      delete packState.pending;
+      changed = true;
+    }
+    const { active } = packState;
+    if (!active) return { packState, obsolete, changed };
+    bundle ??= await this.store.readBundle(pack, active.version);
+    if (!isRemoteContentBundle(bundle, pack)) {
+      console.error(`[REMOTE CONTENT] Stored ${pack} ${active.version} is missing or invalid`);
+      obsolete.push(active.version);
+      delete packState.active;
+      return { packState, obsolete, changed: true };
+    }
+    const skipReason = this.getSkipReason(bundle);
+    if (skipReason) {
+      console.warn(`[REMOTE CONTENT] Not applying ${pack}: ${skipReason}`);
+      return { packState, obsolete, changed };
+    }
+    return { packState, obsolete, changed, bundle, version: active.version };
   }
 
   /** Expose the applied pack versions for authoring, server sync and error reports */

@@ -88,13 +88,32 @@ export function isRemoteContentBundle(value: any, pack: string): value is IRemot
     typeof value === "object" &&
     value.pack === pack &&
     isPlainObject(value.contents) &&
+    Object.values(value.contents).every(isContentsEntryMap) &&
     isPlainObject(value.sheets) &&
     isPlainObject(value.translations)
   );
 }
 
-function isPlainObject(value: unknown) {
+function isContentsEntryMap(entries: unknown) {
+  return (
+    isPlainObject(entries) &&
+    Object.values(entries).every(
+      (entry) => isPlainObject(entry) && typeof entry.flow_name === "string"
+    )
+  );
+}
+
+function isPlainObject(value: unknown): value is Record<string, any> {
   return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * Whether a Capacitor Filesystem error means the file does not exist. Native platforms give an
+ * error code, web only a message.
+ */
+export function isMissingFileError(error: unknown) {
+  const { code, message } = (error ?? {}) as { code?: string; message?: string };
+  return code === "OS-PLUG-FILE-0008" || /does not exist|no such file/i.test(message ?? "");
 }
 
 /** Copy of a bundle without the flow types a pack may not contain */
