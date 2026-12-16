@@ -3,6 +3,7 @@ import {
   compareVersions,
   filterSupportedFlowTypes,
   getRemoteContentSkipReason,
+  isMissingFileError,
   isRemoteContentBundle,
 } from "./remote-content.utils";
 
@@ -82,6 +83,29 @@ describe("remote content utils", () => {
       expect(isRemoteContentBundle({ ...bundle, sheets: [] }, "pack_1")).toBeFalse();
       expect(isRemoteContentBundle({ pack: "pack_1" }, "pack_1")).toBeFalse();
       expect(isRemoteContentBundle(null, "pack_1")).toBeFalse();
+    });
+
+    it("rejects a bundle with a malformed contents entry", () => {
+      const withEntry = (entry: unknown) => ({ ...bundle, contents: { global: { g: entry } } });
+      expect(isRemoteContentBundle(withEntry({ flow_name: "g" }), "pack_1")).toBeTrue();
+      expect(isRemoteContentBundle(withEntry(null), "pack_1")).toBeFalse();
+      expect(isRemoteContentBundle(withEntry({}), "pack_1")).toBeFalse();
+      expect(
+        isRemoteContentBundle({ ...bundle, contents: { global: null } }, "pack_1")
+      ).toBeFalse();
+    });
+  });
+
+  describe("isMissingFileError", () => {
+    it("recognises a missing file on native and web", () => {
+      expect(isMissingFileError({ code: "OS-PLUG-FILE-0008", message: "" })).toBeTrue();
+      expect(isMissingFileError(new Error("File does not exist."))).toBeTrue();
+    });
+
+    it("treats other errors as read failures", () => {
+      expect(isMissingFileError({ code: "OS-PLUG-FILE-0013", message: "failed" })).toBeFalse();
+      expect(isMissingFileError(new Error("QuotaExceededError"))).toBeFalse();
+      expect(isMissingFileError(undefined)).toBeFalse();
     });
   });
 

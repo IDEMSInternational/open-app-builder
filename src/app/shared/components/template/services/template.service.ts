@@ -51,7 +51,8 @@ export class TemplateService extends SyncServiceBase {
 
   private async ensurePublicServicesReady() {
     await this.ensureAsyncServicesReady([
-      // Remote content packs can replace global flows, so must be applied before globals are read
+      // Remote content packs can replace global flows, so must be applied before globals are read.
+      // List order doesn't matter: TemplateTranslateService awaits it itself before loading strings
       this.remoteContentService,
       this.dbService,
       this.translateService,

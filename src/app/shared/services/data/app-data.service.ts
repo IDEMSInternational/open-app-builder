@@ -267,9 +267,14 @@ export class AppDataService extends SyncServiceBase {
    * So include these aliases in the default list for faster lookup
    */
   private addDataListMappings() {
-    for (const dataList of Object.values(this.sheetContents.data_list)) {
+    const dataLists = this.sheetContents.data_list;
+    // Drop existing aliases first, as remote content packs can replace or rename them
+    for (const [name, dataList] of Object.entries(dataLists)) {
+      if (name !== dataList.flow_name) delete dataLists[name];
+    }
+    for (const dataList of Object.values(dataLists)) {
       if (dataList.data_list_name) {
-        this.sheetContents.data_list[dataList.data_list_name] = dataList;
+        dataLists[dataList.data_list_name] = dataList;
       }
     }
   }

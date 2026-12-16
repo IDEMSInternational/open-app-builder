@@ -26,7 +26,10 @@ const stored = (version: string, content_version = "1.0.0") => ({
   stored_at: "2026-12-08T00:00:00.000Z",
 });
 
-/** In-memory store, with files keyed `{pack}/{version}`. Records reads and writes in order */
+/**
+ * In-memory store, with files keyed `{pack}/{version}`; an Error as a file fails its read.
+ * Records reads and writes in order
+ */
 class MockRemoteContentStore implements Partial<RemoteContentStoreService> {
   public operations: string[] = [];
   constructor(
@@ -42,7 +45,9 @@ class MockRemoteContentStore implements Partial<RemoteContentStoreService> {
     this.state = state;
   }
   public async readBundle(pack: string, version: string) {
-    return this.bundles[`${pack}/${version}`] ?? null;
+    const file = this.bundles[`${pack}/${version}`];
+    if (file instanceof Error) throw file;
+    return file ?? null;
   }
   public async deleteVersion(pack: string, version: string) {
     this.operations.push(`delete ${pack}/${version}`);
@@ -57,6 +62,15 @@ const config = (overrides: Partial<IDeploymentRuntimeConfig> = {}) =>
     remote_content: { provider: "firebase", folderName: "remote_content", _packs: ["pack_1"] },
     ...overrides,
   }) as IDeploymentRuntimeConfig;
+
+const twoPacksConfig = () =>
+  config({
+    remote_content: {
+      provider: "firebase",
+      folderName: "remote_content",
+      _packs: ["pack_1", "pack_2"],
+    },
+  });
 
 /**
  * yarn ng test --include src/app/shared/services/remote-content/remote-content.service.spec.ts
@@ -135,6 +149,43 @@ describe("RemoteContentService", () => {
     expect(store.operations).toEqual(["readState", "writeState", "delete pack_1/v2"]);
   });
 
+  it("keeps the active version when the pending one can't be used by this app", async () => {
+    const store = new MockRemoteContentStore(
+      { packs: { pack_1: { active: stored("v1"), pending: stored("v2") } } },
+      {
+        "pack_1/v1": bundle("pack_1"),
+        "pack_1/v2": { ...bundle("pack_1"), min_app_version: "0.28.0" },
+      }
+    );
+    await createService(store).ready();
+    expect(appData.registerRemoteContentPack).toHaveBeenCalledOnceWith(jasmine.anything(), "v1");
+    await settle();
+    expect(store.state.packs.pack_1).toEqual({ active: stored("v1") });
+    expect(store.operations).toEqual(["readState", "writeState", "delete pack_1/v2"]);
+  });
+
+  it("leaves a pack as stored if its files can't be read, and applies the others", async () => {
+    const state: IRemoteContentState = {
+      packs: {
+        pack_1: { active: stored("v1"), pending: stored("v2") },
+        pack_2: { active: stored("v1") },
+      },
+    };
+    const store = new MockRemoteContentStore(state, {
+      "pack_1/v1": bundle("pack_1"),
+      "pack_1/v2": new Error("read failed"),
+      "pack_2/v1": bundle("pack_2"),
+    });
+    spyOn(console, "error");
+    await createService(store, twoPacksConfig()).ready();
+    expect(appData.registerRemoteContentPack).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ pack: "pack_2" }),
+      "v1"
+    );
+    await settle();
+    expect(store.operations).toEqual(["readState"]);
+  });
+
   it("removes an active version whose bundle is missing", async () => {
     const store = new MockRemoteContentStore({ packs: { pack_1: { active: stored("v1") } } });
     await createService(store).ready();
@@ -179,6 +230,36 @@ describe("RemoteContentService", () => {
     flushMicrotasks();
     expect(appData.registerRemoteContentPack).not.toHaveBeenCalled();
     flush();
+  }));
+
+  it("applies no packs and stores nothing if the timeout passes while reading them", fakeAsync(() => {
+    const store = new MockRemoteContentStore(
+      {
+        packs: {
+          pack_1: { active: stored("v1"), pending: stored("v2") },
+          pack_2: { active: stored("v1") },
+        },
+      },
+      { "pack_1/v1": bundle("pack_1"), "pack_1/v2": bundle("pack_1") }
+    );
+    let resolvePack2: (bundle: unknown) => void;
+    const readBundle = store.readBundle.bind(store);
+    spyOn(store, "readBundle").and.callFake((pack: string, version: string) =>
+      pack === "pack_2"
+        ? new Promise((resolve) => (resolvePack2 = resolve))
+        : readBundle(pack, version)
+    );
+    spyOn(console, "error");
+    const service = createService(store, twoPacksConfig());
+    service.ready();
+    tick(REMOTE_CONTENT_STARTUP_TIMEOUT_MS);
+    expect(store.readBundle).toHaveBeenCalledWith("pack_1", "v2");
+
+    resolvePack2(bundle("pack_2"));
+    flush();
+    expect(appData.registerRemoteContentPack).not.toHaveBeenCalled();
+    expect(service.activePacks).toEqual([]);
+    expect(store.operations).toEqual(["readState"]);
   }));
 
   it("does not report a timeout when stored packs are applied in time", fakeAsync(() => {
