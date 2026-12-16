@@ -9,10 +9,10 @@ import {
   RemoteContentStoreService,
 } from "./remote-content-store.service";
 import {
+  filterSupportedFlowTypes,
   getRemoteContentSkipReason,
   isRemoteContentBundle,
   REMOTE_CONTENT_STARTUP_TIMEOUT_MS,
-  toContentOverlay,
 } from "./remote-content.utils";
 
 /**
@@ -97,7 +97,10 @@ export class RemoteContentService extends AsyncServiceBase {
         continue;
       }
       if (startup.timedOut) continue;
-      this.appDataService.registerContentOverlay(toContentOverlay(bundle, active.version));
+      this.appDataService.registerRemoteContentPack(
+        filterSupportedFlowTypes(bundle),
+        active.version
+      );
       this.activePacks.push({ pack, version: active.version });
       console.log(`[REMOTE CONTENT] Applied ${pack} ${active.version}`);
     }
