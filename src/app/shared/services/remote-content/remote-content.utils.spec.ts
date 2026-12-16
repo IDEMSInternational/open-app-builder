@@ -1,11 +1,11 @@
 import { IRemoteContentBundle } from "data-models";
 import {
   compareVersions,
+  filterSupportedFlowTypes,
   getRemoteContentSkipReason,
   isRemoteContentBundle,
   isRemoteContentManifest,
   sha256Hex,
-  toContentOverlay,
 } from "./remote-content.utils";
 
 /**
@@ -87,7 +87,7 @@ describe("remote content utils", () => {
     });
   });
 
-  describe("toContentOverlay", () => {
+  describe("filterSupportedFlowTypes", () => {
     it("keeps only global flows", () => {
       const bundle: IRemoteContentBundle = {
         pack: "pack_1",
@@ -102,11 +102,11 @@ describe("remote content utils", () => {
         },
         translations: { es: { Hello: "Hola" } },
       };
-      const overlay = toContentOverlay(bundle, "v1");
-      expect(Object.keys(overlay.contents)).toEqual(["global"]);
-      expect(Object.keys(overlay.sheets)).toEqual(["global"]);
-      expect(overlay.version).toEqual("v1");
-      expect(overlay.translations).toEqual({ es: { Hello: "Hola" } });
+      const filtered = filterSupportedFlowTypes(bundle);
+      expect(Object.keys(filtered.contents)).toEqual(["global"]);
+      expect(Object.keys(filtered.sheets)).toEqual(["global"]);
+      expect(filtered.pack).toEqual("pack_1");
+      expect(filtered.translations).toEqual({ es: { Hello: "Hola" } });
     });
   });
   describe("sha256Hex", () => {

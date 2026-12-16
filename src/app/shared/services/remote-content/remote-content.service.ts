@@ -23,6 +23,7 @@ import {
   RemoteContentStoreService,
 } from "./remote-content-store.service";
 import {
+  filterSupportedFlowTypes,
   getRemoteContentSkipReason,
   isRemoteContentBundle,
   isRemoteContentManifest,
@@ -31,7 +32,6 @@ import {
   REMOTE_CONTENT_DOWNLOAD_RETRY_LIMIT,
   REMOTE_CONTENT_STARTUP_TIMEOUT_MS,
   sha256Hex,
-  toContentOverlay,
 } from "./remote-content.utils";
 
 type IPackVersionRef = { pack: string; version: string };
@@ -199,7 +199,10 @@ export class RemoteContentService extends AsyncServiceBase {
         continue;
       }
       if (startup.timedOut) continue;
-      this.appDataService.registerContentOverlay(toContentOverlay(bundle, active.version));
+      this.appDataService.registerRemoteContentPack(
+        filterSupportedFlowTypes(bundle),
+        active.version
+      );
       this.activePacks.push({ pack, version: active.version });
       console.log(`[REMOTE CONTENT] Applied ${pack} ${active.version}`);
     }

@@ -137,7 +137,7 @@ describe("RemoteContentService", () => {
   let containers: WritableSignal<TemplateContainerComponent[]>;
 
   beforeEach(() => {
-    appData = jasmine.createSpyObj<AppDataService>("AppDataService", ["registerContentOverlay"]);
+    appData = jasmine.createSpyObj<AppDataService>("AppDataService", ["registerRemoteContentPack"]);
     systemVariables = {};
     actionHandlers = {};
     front = signal(undefined);
@@ -185,7 +185,7 @@ describe("RemoteContentService", () => {
     const service = createService(store, config({ remote_content: undefined }));
     await service.ready();
     expect(store.operations).toEqual([]);
-    expect(appData.registerContentOverlay).not.toHaveBeenCalled();
+    expect(appData.registerRemoteContentPack).not.toHaveBeenCalled();
   });
 
   it("applies the active version of a stored pack", async () => {
@@ -195,8 +195,9 @@ describe("RemoteContentService", () => {
     );
     const service = createService(store);
     await service.ready();
-    expect(appData.registerContentOverlay).toHaveBeenCalledOnceWith(
-      jasmine.objectContaining({ pack: "pack_1", version: "v1" })
+    expect(appData.registerRemoteContentPack).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ pack: "pack_1" }),
+      "v1"
     );
     expect(service.activePacks).toEqual([{ pack: "pack_1", version: "v1" }]);
     await settle();
@@ -209,7 +210,7 @@ describe("RemoteContentService", () => {
       { "old_pack/v1": bundle("old_pack"), "old_pack/v2": bundle("old_pack") }
     );
     await createService(store).ready();
-    expect(appData.registerContentOverlay).not.toHaveBeenCalled();
+    expect(appData.registerRemoteContentPack).not.toHaveBeenCalled();
     await settle();
     expect(store.state.packs).toEqual({});
     expect(store.operations).toEqual([
@@ -226,9 +227,7 @@ describe("RemoteContentService", () => {
       { "pack_1/v1": bundle("pack_1"), "pack_1/v2": bundle("pack_1") }
     );
     await createService(store).ready();
-    expect(appData.registerContentOverlay).toHaveBeenCalledOnceWith(
-      jasmine.objectContaining({ version: "v2" })
-    );
+    expect(appData.registerRemoteContentPack).toHaveBeenCalledOnceWith(jasmine.anything(), "v2");
     await settle();
     expect(store.state.packs.pack_1).toEqual({ active: stored("v2") });
     expect(store.operations).toEqual(["readState", "writeState", "delete pack_1/v1"]);
@@ -240,9 +239,7 @@ describe("RemoteContentService", () => {
       { "pack_1/v1": bundle("pack_1"), "pack_1/v2": { pack: "pack_1" } }
     );
     await createService(store).ready();
-    expect(appData.registerContentOverlay).toHaveBeenCalledOnceWith(
-      jasmine.objectContaining({ version: "v1" })
-    );
+    expect(appData.registerRemoteContentPack).toHaveBeenCalledOnceWith(jasmine.anything(), "v1");
     await settle();
     expect(store.state.packs.pack_1).toEqual({ active: stored("v1") });
     expect(store.operations).toEqual(["readState", "writeState", "delete pack_1/v2"]);
@@ -259,9 +256,7 @@ describe("RemoteContentService", () => {
         { "pack_1/v1": bundle("pack_1"), "pack_1/v2": pendingBundle }
       );
       await createService(store).ready();
-      expect(appData.registerContentOverlay).toHaveBeenCalledOnceWith(
-        jasmine.objectContaining({ version: "v1" })
-      );
+      expect(appData.registerRemoteContentPack).toHaveBeenCalledOnceWith(jasmine.anything(), "v1");
       await settle();
       expect(store.state.packs.pack_1).toEqual({ active: stored("v1") });
       expect(store.operations).toEqual(["readState", "writeState", "delete pack_1/v2"]);
@@ -272,7 +267,7 @@ describe("RemoteContentService", () => {
   it("removes an active version whose bundle is missing", async () => {
     const store = new MockRemoteContentStore({ packs: { pack_1: { active: stored("v1") } } });
     await createService(store).ready();
-    expect(appData.registerContentOverlay).not.toHaveBeenCalled();
+    expect(appData.registerRemoteContentPack).not.toHaveBeenCalled();
     await settle();
     expect(store.state.packs.pack_1).toEqual({});
   });
@@ -283,7 +278,7 @@ describe("RemoteContentService", () => {
       { "pack_1/v1": bundle("pack_1", "1.0.0") }
     );
     await createService(store, config({ _content_version: "1.1.0" })).ready();
-    expect(appData.registerContentOverlay).not.toHaveBeenCalled();
+    expect(appData.registerRemoteContentPack).not.toHaveBeenCalled();
   });
 
   it("does not apply a pack that requires a newer app", async () => {
@@ -292,7 +287,7 @@ describe("RemoteContentService", () => {
       { "pack_1/v1": { ...bundle("pack_1"), min_app_version: "0.28.0" } }
     );
     await createService(store).ready();
-    expect(appData.registerContentOverlay).not.toHaveBeenCalled();
+    expect(appData.registerRemoteContentPack).not.toHaveBeenCalled();
   });
 
   it("uses bundled content and leaves the stored state if stored packs take too long to read", fakeAsync(() => {
@@ -312,7 +307,7 @@ describe("RemoteContentService", () => {
 
     resolveState(JSON.parse(JSON.stringify(store.state)));
     flush();
-    expect(appData.registerContentOverlay).not.toHaveBeenCalled();
+    expect(appData.registerRemoteContentPack).not.toHaveBeenCalled();
     expect(store.operations).toEqual([]);
     expect(store.state.packs.pack_1).toEqual(packState);
   }));
@@ -358,7 +353,7 @@ describe("RemoteContentService", () => {
       );
       expect(store.state.checked).toEqual(checkedNow({ at: jasmine.any(String) as any }));
       expect(store.bundles[`pack_1/${version}`]).toEqual(bundle("pack_1", "1.0.1"));
-      expect(appData.registerContentOverlay).not.toHaveBeenCalled();
+      expect(appData.registerRemoteContentPack).not.toHaveBeenCalled();
       expect(systemVariables.CONTENT_PACK_UPDATE_PENDING).toEqual("true");
     });
 

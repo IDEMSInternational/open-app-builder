@@ -6,7 +6,6 @@ import {
 } from "data-models";
 import { sha256 } from "@noble/hashes/sha2";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils";
-import type { IContentOverlay } from "../data/app-data.service";
 
 /** Folder (within the deployment's local storage) holding downloaded content packs */
 export const REMOTE_CONTENT_STORAGE_FOLDER = "remote_content";
@@ -98,10 +97,10 @@ function isPlainObject(value: unknown) {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-/** Prepare a bundle for registration, keeping only the flow types a pack may contain */
-export function toContentOverlay(bundle: IRemoteContentBundle, version: string): IContentOverlay {
-  const contents: IContentOverlay["contents"] = {};
-  const sheets: IContentOverlay["sheets"] = {};
+/** Copy of a bundle without the flow types a pack may not contain */
+export function filterSupportedFlowTypes(bundle: IRemoteContentBundle): IRemoteContentBundle {
+  const contents: IRemoteContentBundle["contents"] = {};
+  const sheets: IRemoteContentBundle["sheets"] = {};
   for (const [flow_type, entries] of Object.entries(bundle.contents)) {
     if (!REMOTE_CONTENT_FLOW_TYPES.includes(flow_type as FlowTypes.FlowType)) {
       console.warn(`[REMOTE CONTENT] ${bundle.pack}: ignoring unsupported ${flow_type} flows`);
@@ -110,5 +109,5 @@ export function toContentOverlay(bundle: IRemoteContentBundle, version: string):
     contents[flow_type] = entries;
     sheets[flow_type] = bundle.sheets[flow_type] || {};
   }
-  return { pack: bundle.pack, version, contents, sheets, translations: bundle.translations };
+  return { ...bundle, contents, sheets };
 }
