@@ -2,6 +2,10 @@
 Statically hosted youtube iframe to prevent player errors (on ios)
 See: https://github.com/IDEMSInternational/open-app-builder/issues/3432
 
+With `enablejsapi=1` the page also relays player events to the app, which tracks progress
+(see `IYoutubeProxyMessage` in youtube-player.ts). Without it the page only embeds the video,
+as older app versions expect.
+
 Changes to this iframe must be manually redeployed on hosting platform
 -->
 <!doctype html>
@@ -41,13 +45,54 @@ Changes to this iframe must be manually redeployed on hosting platform
         player.setAttribute("allowfullscreen", "");
       }
 
+      // The app asks for player events by setting `enablejsapi=1`
+      const relayEvents = params.get("enablejsapi") === "1";
+
       if (videoId) {
         // Always include playsinline, then append any remaining params
         params.set("playsinline", "1");
+        // The player posts its events to this page, so it needs this page's origin
+        if (relayEvents) params.set("origin", window.location.origin);
 
         const target = `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
         const url = new URL(target);
         player.src = url.toString();
+
+        if (relayEvents) relayPlayerEvents();
+      }
+
+      /** Post each player event to the app, with the player's current time, duration and rate */
+      function relayPlayerEvents() {
+        let ytPlayer;
+        let timer;
+        const post = (event, data = {}) => {
+          const message = { type: "oab-youtube-proxy", event, ...data };
+          window.parent.postMessage(message, "*");
+        };
+        const snapshot = () => ({
+          currentTime: ytPlayer.getCurrentTime(),
+          duration: ytPlayer.getDuration(),
+          playbackRate: ytPlayer.getPlaybackRate(),
+        });
+        window.onYouTubeIframeAPIReady = () => {
+          ytPlayer = new YT.Player("player", {
+            events: {
+              onReady: () => post("ready", snapshot()),
+              onStateChange: ({ data: state }) => {
+                clearInterval(timer);
+                // Report the time every second while playing
+                if (state === YT.PlayerState.PLAYING) {
+                  timer = setInterval(() => post("time", snapshot()), 1000);
+                }
+                post("stateChange", { state, ...snapshot() });
+              },
+              onError: ({ data: code }) => post("error", { code }),
+            },
+          });
+        };
+        const script = document.createElement("script");
+        script.src = "https://www.youtube.com/iframe_api";
+        document.head.appendChild(script);
       }
     </script>
   </body>
