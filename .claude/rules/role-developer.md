@@ -77,6 +77,15 @@ Docs: `documentation/docs/developers/` (quickstart, `deployments.md`, `workflows
   `text-size.default-rem(2)` (`src/theme/_text-size.scss`). A long word in a flex row overflows unless the
   text has `min-width: 0` (display groups set it for text, title and display group children). Check large
   text on both platforms. (verified 2026-12-02: MX pop-ups and activity header, PR #3818 review)
+- **A layout that should change at large text sizes can't detect them with `em`/`rem` alone.** Android's
+  WebView text zoom leaves `em`/`rem` lengths at 1x, but `getComputedStyle(document.documentElement).fontSize`
+  reports the zoomed size (32px at 200%), and on iOS it follows Dynamic Type. So compare it with `--font-root`
+  in the component, capped at `--text-scale-max`. `ch`/`lh` do follow the zoom, but Chromium doesn't
+  re-evaluate a `ch` container query when a web font finishes loading, so the result depends on load timing.
+  To re-check on resize, put a `ResizeObserver` on a hidden probe (e.g. `1lh` high, so it also fires when the
+  text size changes): observing the element whose size the class changes throws "ResizeObserver loop
+  completed with undelivered notifications". (verified 2026-12-16: Pixel 9 API 36, `plh_lesson_cta` pill,
+  PR #3895)
 - **Markdown inserted with `[innerHTML]="… | markdown"` can't be styled from the component's SCSS**
   (emulated encapsulation), so the global `p` margin from `src/theme/_typography.scss` applies. For short
   labels inside a component, interpolate plain text (`{{ params().title }}`) as `plh_progress_bar` does,
