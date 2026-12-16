@@ -4,6 +4,7 @@
      see https://angular.dev/errors/NG0910 -->
     @if (showFullScreenButton()) {
       <iframe
+        #player
         [src]="src"
         allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
         frameborder="0"
@@ -12,6 +13,7 @@
       ></iframe>
     } @else {
       <iframe
+        #player
         [src]="src"
         allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
         referrerpolicy="strict-origin-when-cross-origin"

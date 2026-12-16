@@ -27,6 +27,10 @@ interface YoutubeQueryParams {
   rel: "0" | "1";
   /** Plays inline - Always enable for iOS compatibility */
   playsinline: "1";
+  /** Enable the IFrame Player API, so the app can follow playback */
+  enablejsapi?: "1";
+  /** Origin of the page embedding the player, required by the IFrame Player API */
+  origin?: string;
 }
 
 export interface IYoutubeEmbedOptions {
@@ -35,6 +39,26 @@ export interface IYoutubeEmbedOptions {
   languageCode?: string;
   /** Use the iframe proxy site (fixes a protocol issue on iOS) */
   useProxy: boolean;
+  /**
+   * Enable the IFrame Player API. Without the proxy, `origin` must be the app's own origin;
+   * the proxy sets its own origin instead
+   */
+  playerApi?: { origin?: string };
+}
+
+/**
+ * Video id (`v` parameter) of a YouTube video link, or undefined if the link is not a valid https
+ * URL with a video id (e.g. youtu.be/12345678901 is not supported)
+ */
+export function getYoutubeVideoId(value: unknown) {
+  // Don't specify domain as could start youtube.com, youtu.be, m.youtube.com, etc.
+  // https://stackoverflow.com/a/70512384/5693245
+  if (typeof value !== "string" || !value.startsWith("https://")) return undefined;
+  try {
+    return new URL(value).searchParams.get("v") || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -42,17 +66,9 @@ export interface IYoutubeEmbedOptions {
  * with a video id `v` parameter (e.g. youtu.be/12345678901 is not supported)
  */
 export function getYoutubeEmbedUrl(value: unknown, options: IYoutubeEmbedOptions) {
-  // Don't specify domain as could start youtube.com, youtu.be, m.youtube.com, etc.
-  // https://stackoverflow.com/a/70512384/5693245
-  if (typeof value !== "string" || !value.startsWith("https://")) return undefined;
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return undefined;
-  }
-  const videoId = url.searchParams.get("v");
+  const videoId = getYoutubeVideoId(value);
   if (!videoId) return undefined;
+  const url = new URL(value as string);
 
   const params: YoutubeQueryParams = {
     ...Object.fromEntries(url.searchParams.entries()),
@@ -65,6 +81,10 @@ export function getYoutubeEmbedUrl(value: unknown, options: IYoutubeEmbedOptions
     rel: "0",
     v: videoId,
   };
+  if (options.playerApi) {
+    params.enablejsapi = "1";
+    if (options.playerApi.origin) params.origin = options.playerApi.origin;
+  }
 
   // The proxy forwards all params; the no-cookie embed takes the video id in its path
   const { v, ...embedParams } = params;
