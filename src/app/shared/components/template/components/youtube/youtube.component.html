@@ -5,12 +5,18 @@
     @if (showFullScreenButton()) {
       <iframe
         [src]="src"
+        allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
         frameborder="0"
         referrerpolicy="strict-origin-when-cross-origin"
         allowfullscreen
       ></iframe>
     } @else {
-      <iframe [src]="src" referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe>
+      <iframe
+        [src]="src"
+        allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+        referrerpolicy="strict-origin-when-cross-origin"
+        frameborder="0"
+      ></iframe>
     }
   </div>
 }
