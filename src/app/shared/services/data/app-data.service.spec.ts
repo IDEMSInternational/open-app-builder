@@ -308,6 +308,29 @@ describe("AppDataService", () => {
       expect(overridden.rows[0].id).toEqual("a_id1");
     });
 
+    it("points a replaced data list's alias at the new entry, and drops a renamed alias", () => {
+      const aliasedList = (data_list_name: string) =>
+        bundle({
+          contents: {
+            data_list: { flow_e: { flow_name: "flow_e", flow_type: "data_list", data_list_name } },
+          },
+          sheets: {
+            data_list: {
+              flow_e: { flow_name: "flow_e", flow_type: "data_list", data_list_name, rows: [] },
+            },
+          },
+        });
+      service.registerRemoteContentPack(aliasedList("alias_e"), "v1");
+      service.registerRemoteContentPack(aliasedList("alias_e"), "v2");
+      const lists = service.listSheetsByTypeHashmap("data_list");
+      expect(lists.alias_e).toBe(lists.flow_e);
+      expect(lists.alias_e._remote.version).toEqual("v2");
+
+      service.registerRemoteContentPack(aliasedList("alias_e2"), "v3");
+      expect(service.hasFlow("data_list", "alias_e")).toBeFalse();
+      expect(service.hasFlow("data_list", "alias_e2")).toBeTrue();
+    });
+
     it("returns pack translation strings for a language with no bundled file", async () => {
       service.registerRemoteContentPack(bundle({ translations: { es: { Hello: "Hola" } } }), "v1");
       expect(await service.getTranslationStrings("es")).toEqual({ Hello: "Hola" });

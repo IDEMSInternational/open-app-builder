@@ -1,7 +1,7 @@
 import { Injectable } from "@angular/core";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { DeploymentService } from "../deployment/deployment.service";
-import { REMOTE_CONTENT_STORAGE_FOLDER } from "./remote-content.utils";
+import { isMissingFileError, REMOTE_CONTENT_STORAGE_FOLDER } from "./remote-content.utils";
 
 /** A stored version of a content pack */
 export interface IStoredContentPackVersion {
@@ -36,14 +36,14 @@ export class RemoteContentStoreService {
 
   /** Read the stored state, or an empty state if none is stored or it cannot be read */
   public async readState(): Promise<IRemoteContentState> {
-    const text = await this.readText("state.json");
-    if (text) {
-      try {
+    try {
+      const text = await this.readText("state.json");
+      if (text) {
         const state = JSON.parse(text);
         if (state?.packs && typeof state.packs === "object") return state;
-      } catch (error) {
-        console.error("[REMOTE CONTENT] Stored state is not valid json", error);
       }
+    } catch (error) {
+      console.error("[REMOTE CONTENT] Could not read stored state", error);
     }
     return { packs: {} };
   }
@@ -52,7 +52,10 @@ export class RemoteContentStoreService {
     await this.writeText("state.json", JSON.stringify(state));
   }
 
-  /** Read a stored bundle as parsed json, or null if missing or not valid json */
+  /**
+   * Read a stored bundle as parsed json, or null if missing or not valid json.
+   * Throws if the file could not be read.
+   */
   public async readBundle(pack: string, version: string): Promise<unknown> {
     const text = await this.readText(this.getBundlePath(pack, version));
     if (!text) return null;
@@ -81,6 +84,7 @@ export class RemoteContentStoreService {
     return `${pack}/${version}/bundle.json`;
   }
 
+  /** Read a text file, or null if it does not exist */
   private async readText(path: string): Promise<string | null> {
     try {
       const { data } = await Filesystem.readFile({
@@ -89,9 +93,9 @@ export class RemoteContentStoreService {
         encoding: Encoding.UTF8,
       });
       return typeof data === "string" ? data : await data.text();
-    } catch {
-      // Missing files throw, and are expected until a pack is downloaded
-      return null;
+    } catch (error) {
+      if (isMissingFileError(error)) return null;
+      throw error;
     }
   }
 
