@@ -153,11 +153,8 @@ export class TaskActionService extends AsyncServiceBase {
    * persist through the lifecycle of the app
    */
   private _addWindowListeners() {
-    window.addEventListener("beforeunload", async (e) => {
-      e.preventDefault();
-      await this.recordBulkAction("ended");
-      e.returnValue = "";
-    });
+    // Best effort: the page may unload before the write completes
+    window.addEventListener("pagehide", () => this.recordBulkAction("ended"));
     // when the app blurs start a time for the total duration
     window.onblur = async () => {
       this.appInactiveStartTime = new Date().getTime();
