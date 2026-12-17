@@ -70,6 +70,12 @@ export class SheetsPostProcessor {
         msg2: "Content packs are written, but apps only look for them when config.remote_content is set",
       });
     }
+    if (this.remoteSources.length > 0 && !this.activeDeployment.git?.content_tag_latest) {
+      Logger.warning({
+        msg1: "Remote sheets folders are set, but config.git.content_tag_latest is not",
+        msg2: "Content packs have no content version, so apps with newer built-in content still use packs published before their release",
+      });
+    }
   }
 
   /**********************************************************************************************************
