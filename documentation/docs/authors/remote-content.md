@@ -22,7 +22,7 @@ An app ignores a pack it can't safely use, and carries on with its built-in shee
 
 | Rule | Why |
 | --- | --- |
-| The pack was built from an older content version than the content built into the app | After an app release, packs published before it would otherwise undo the newer content. The content version is `git.content_tag_latest` in the deployment config when the pack was synced. Publish a new pack after a release to update content again. Only a newer content version counts: an app built without a new `content_tag_latest` still uses packs synced from the same content version, in place of its own copies of those sheets. Without a `content_tag_latest` there is nothing to compare, so the sync warns |
+| The pack was built from an older content version than the content built into the app | After an app release, packs published before it would otherwise undo the newer content. The content version is `git.content_tag_latest` in the deployment config when the pack was synced. Publish a new pack after a release to update content again. Only a newer content version counts: an app built without a new `content_tag_latest` still uses packs synced from the same content version, in place of its own copies of those sheets. A pack synced without a `content_tag_latest` (the sync warns) is ignored by apps that have one. Apps built without one don't check content versions |
 | The pack's folder sets `min_app_version`, and the app was built with an older app-builder version | For content that relies on a feature only newer apps have. Without `min_app_version`, every app version uses the pack |
 
 ### What a pack replaces
