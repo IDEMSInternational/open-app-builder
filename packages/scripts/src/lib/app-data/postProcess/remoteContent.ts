@@ -11,7 +11,7 @@ import {
   ISheetsSource,
   REMOTE_CONTENT_FLOW_TYPES,
 } from "data-models";
-import { Logger } from "../../../utils";
+import { Logger, sortJsonKeys } from "../../../utils";
 
 type ITranslationStrings = IRemoteContentBundle["translations"];
 
@@ -39,22 +39,32 @@ export function buildRemoteContentPacks(options: IBuildOptions): IRemoteContentP
   const { sources, flows, translations, content_version, app_builder_version } = options;
   const packs: IRemoteContentPack[] = [];
   for (const { name: pack, min_app_version } of sources) {
-    const packFlows = flows.filter((flow) => flow._source?.name === pack);
+    const packFlows = flows
+      .filter((flow) => flow._source?.name === pack)
+      .sort((a, b) => (flowKey(a) < flowKey(b) ? -1 : 1));
     const unsupported = packFlows.filter(
       (flow) => !REMOTE_CONTENT_FLOW_TYPES.includes(flow.flow_type)
     );
-    if (unsupported.length > 0) {
-      Logger.warning({
-        msg1: `Remote content pack "${pack}" can only contain ${REMOTE_CONTENT_FLOW_TYPES.join(", ")} flows`,
-        msg2: `Kept in the app bundle only:\n${unsupported.map((f) => `[${f.flow_type}] ${f.flow_name}`).join("\n")}`,
-      });
-    }
     const supported = packFlows.filter((flow) =>
       REMOTE_CONTENT_FLOW_TYPES.includes(flow.flow_type)
     );
+    const flowTypes = REMOTE_CONTENT_FLOW_TYPES.join(", ");
+    const unsupportedList = `Kept in the app bundle only:\n${unsupported.map(flowKey).join("\n")}`;
     if (supported.length === 0) {
-      Logger.warning({ msg1: `Remote content pack "${pack}" has no flows`, msg2: "Not written" });
+      Logger.warning({
+        msg1: `Remote content pack "${pack}" has no ${flowTypes} flows, so it is not written`,
+        msg2:
+          unsupported.length > 0
+            ? unsupportedList
+            : "A sheet is only in a pack if the copy used comes from that folder (later sheets_folders entries win)",
+      });
       continue;
+    }
+    if (unsupported.length > 0) {
+      Logger.warning({
+        msg1: `Remote content pack "${pack}" can only contain ${flowTypes} flows`,
+        msg2: unsupportedList,
+      });
     }
     const bundle: IRemoteContentBundle = {
       pack,
@@ -62,14 +72,16 @@ export function buildRemoteContentPacks(options: IBuildOptions): IRemoteContentP
       ...(min_app_version && { min_app_version }),
       contents: {},
       sheets: {},
-      translations: filterTranslationStrings(translations, collectTranslatableStrings(supported)),
+      translations: sortJsonKeys(
+        filterTranslationStrings(translations, collectTranslatableStrings(supported))
+      ),
     };
     for (const flow of supported) {
       const { flow_type, flow_name } = flow;
       bundle.contents[flow_type] ??= {};
       bundle.sheets[flow_type] ??= {};
       bundle.contents[flow_type][flow_name] = toContentsEntry(flow);
-      bundle.sheets[flow_type][flow_name] = flow;
+      bundle.sheets[flow_type][flow_name] = sortTranslationLanguages(flow);
     }
     const bundleText = JSON.stringify(bundle);
     const manifest: IRemoteContentManifest = {
@@ -104,6 +116,28 @@ export function writeRemoteContentPacks(outputFolder: string, packs: IRemoteCont
       chalk.green(`Remote content pack ${pack}: ${version.slice(0, 12)} (${size_kb} kb)`)
     );
   }
+}
+
+function flowKey({ flow_type, flow_name }: FlowTypes.FlowTypeBase) {
+  return `${flow_type}/${flow_name}`;
+}
+
+/**
+ * Copy of a flow with the language keys of `_translations` and `_translatedFields` sorted, as they
+ * follow directory listing order, which can differ between machines and would change the version.
+ * Other keys keep their order, which can matter (the first matching `_overrides` entry wins)
+ */
+function sortTranslationLanguages<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(sortTranslationLanguages) as T;
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [
+      key,
+      key === "_translations" || key === "_translatedFields"
+        ? sortJsonKeys(child)
+        : sortTranslationLanguages(child),
+    ])
+  ) as T;
 }
 
 /** Contents entry for a flow, matching the bundled sheets contents.json */

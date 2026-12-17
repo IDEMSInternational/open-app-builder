@@ -90,6 +90,25 @@ describe("Remote content packs", () => {
     expect(build()).toEqual(build());
   });
 
+  it("gives the same version whatever order translation languages are listed in", () => {
+    const build = (languages: string[]) => {
+      const flags = Object.fromEntries(languages.map((code) => [code, true]));
+      const row = { ...translatedRow("x", "Hello"), _translations: { value: flags } };
+      const [pack] = buildRemoteContentPacks({
+        ...defaults,
+        translations: Object.fromEntries(languages.map((code) => [code, { Hello: code }])),
+        sources: [{ id: "1", name: "remote_globals", remote: true }],
+        flows: [globalFlow("globals_a", "remote_globals", [row])],
+      });
+      return pack;
+    };
+    const packA = build(["es", "fr"]);
+    expect(packA.manifest.version).toEqual(build(["fr", "es"]).manifest.version);
+    // other keys keep their order
+    const [row] = JSON.parse(packA.bundleText).sheets.global.globals_a.rows;
+    expect(Object.keys(row)).toEqual(["type", "name", "value", "_translations"]);
+  });
+
   it("keeps unsupported flow types out of the pack, with a warning", () => {
     const template = { ...globalFlow("home", "remote_globals"), flow_type: "template" as const };
     const [pack] = buildRemoteContentPacks({
@@ -98,16 +117,21 @@ describe("Remote content packs", () => {
       flows: [globalFlow("globals_a", "remote_globals"), template],
     });
     expect(Object.keys(JSON.parse(pack.bundleText).sheets)).toEqual(["global"]);
-    expect(Logger.warning).toHaveBeenCalled();
+    expect(Logger.warning).toHaveBeenCalledTimes(1);
   });
 
-  it("writes no pack for a folder with no supported flows", () => {
-    const packs = buildRemoteContentPacks({
-      ...defaults,
-      sources: [{ id: "1", name: "remote_globals", remote: true }],
-      flows: [],
-    });
-    expect(packs).toEqual([]);
+  it("writes no pack for a folder with no supported flows, with one warning", () => {
+    const template = { ...globalFlow("home", "remote_globals"), flow_type: "template" as const };
+    for (const flows of [[], [template]]) {
+      (Logger.warning as jest.Mock).mockClear();
+      const packs = buildRemoteContentPacks({
+        ...defaults,
+        sources: [{ id: "1", name: "remote_globals", remote: true }],
+        flows,
+      });
+      expect(packs).toEqual([]);
+      expect(Logger.warning).toHaveBeenCalledTimes(1);
+    }
   });
 
   it("includes only the translation strings the pack's flows use", () => {
