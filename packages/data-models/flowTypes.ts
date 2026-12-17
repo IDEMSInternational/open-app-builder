@@ -481,6 +481,7 @@ export namespace FlowTypes {
     "auth",
     "campaign",
     "changed",
+    "content_pack",
     "copy",
     "emit",
     "feedback",

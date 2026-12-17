@@ -369,3 +369,23 @@ describe("hasLifecycleActions", () => {
     expect(hasLifecycleActions(undefined, "nav_enter")).toBeFalse();
   });
 });
+
+describe("TemplateLifecycleService containers", () => {
+  let service: TemplateLifecycleService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    service = TestBed.inject(TemplateLifecycleService);
+  });
+
+  it("lists the page and overlay containers whose views exist, rendered or not", () => {
+    const page = mockContainer();
+    const stack = mockContainer({ rendered: false });
+    service.setActivePage(page.ref);
+    service.addOverlay(stack.ref);
+    service.addOverlay(signal(undefined));
+    expect(service.containers()).toEqual([page.ref(), stack.ref()]);
+    service.removeOverlay(stack.ref);
+    expect(service.containers()).toEqual([page.ref()]);
+  });
+});

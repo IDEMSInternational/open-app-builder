@@ -34,6 +34,13 @@ export class TemplateLifecycleService extends SyncServiceBase {
     return container?.hasRendered() ? container : undefined;
   });
 
+  /** Containers of the page and of open nav stacks and fullscreen pop-ups, rendered or not */
+  public containers = computed(() =>
+    [this.activePage(), ...this.overlays()]
+      .map((ref) => ref?.())
+      .filter((container): container is TemplateContainerComponent => !!container)
+  );
+
   private lastFront: TemplateContainerComponent | undefined;
   /** Templates that have come to the front */
   private entered = new WeakSet<TemplateContainerComponent>();
@@ -50,11 +57,8 @@ export class TemplateLifecycleService extends SyncServiceBase {
     });
     effect(() => {
       const front = this.front();
-      for (const ref of [this.activePage(), ...this.overlays()]) {
-        const container = ref?.();
-        if (container && container !== front && container.hasRendered()) {
-          this.renderedCovered.add(container);
-        }
+      for (const container of this.containers()) {
+        if (container !== front && container.hasRendered()) this.renderedCovered.add(container);
       }
     });
   }

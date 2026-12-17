@@ -5,6 +5,8 @@ import {
   getRemoteContentSkipReason,
   isMissingFileError,
   isRemoteContentBundle,
+  isRemoteContentManifest,
+  sha256Hex,
 } from "./remote-content.utils";
 
 /**
@@ -139,6 +141,28 @@ describe("remote content utils", () => {
       expect(Object.keys(filtered.sheets)).toEqual(["global"]);
       expect(filtered.pack).toEqual("pack_1");
       expect(filtered.translations).toEqual({ es: { Hello: "Hola" } });
+    });
+  });
+  describe("sha256Hex", () => {
+    it("matches the hash the content sync writes as the version", () => {
+      // node: createHash("sha256").update(text, "utf8").digest("hex")
+      expect(sha256Hex('{"text":"Salamu, ¿qué tal? 👋"}')).toEqual(
+        "857467fa17282c97cbd497f8fe6cf9aec99753cc88595af500c5db22fe47b60f"
+      );
+    });
+  });
+
+  describe("isRemoteContentManifest", () => {
+    const version = "a".repeat(64);
+
+    it("accepts a manifest for the pack", () => {
+      expect(isRemoteContentManifest({ pack: "pack_1", version }, "pack_1")).toBeTrue();
+    });
+
+    it("rejects another pack's manifest, or a version that is not a hash", () => {
+      expect(isRemoteContentManifest({ pack: "pack_2", version }, "pack_1")).toBeFalse();
+      expect(isRemoteContentManifest({ pack: "pack_1", version: "../x" }, "pack_1")).toBeFalse();
+      expect(isRemoteContentManifest(null, "pack_1")).toBeFalse();
     });
   });
 });

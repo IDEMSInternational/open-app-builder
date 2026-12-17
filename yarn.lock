@@ -7391,6 +7391,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@noble/hashes@npm:^1.8.0":
+  version: 1.8.2
+  resolution: "@noble/hashes@npm:1.8.2"
+  checksum: 5f24446c6048232303996ddb71a12177b290679054669e4d8c3c0d93a95b5dd43ccc0f8fa1ee3a857e46157ac8c490bbf277029b90e971b04c87cfb4ef365960
+  languageName: node
+  linkType: hard
+
 "@nodelib/fs.scandir@npm:2.1.5":
   version: 2.1.5
   resolution: "@nodelib/fs.scandir@npm:2.1.5"
@@ -17851,6 +17858,7 @@ __metadata:
     "@ionic/angular-toolkit": ^12.3.0
     "@ionic/cli": ^7.2.1
     "@ionic/pwa-elements": ^3.3.0
+    "@noble/hashes": ^1.8.0
     "@schematics/angular": ~21
     "@sentry/angular": ^10.33.0
     "@supabase/supabase-js": ^2.39.0

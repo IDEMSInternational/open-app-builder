@@ -20,6 +20,11 @@ export interface IRemoteContentState {
   packs: {
     [pack: string]: { active?: IStoredContentPackVersion; pending?: IStoredContentPackVersion };
   };
+  /**
+   * Last time every pack's manifest was checked, and the app and content version that checked.
+   * `failed` if a pack could not be checked, which is retried sooner
+   */
+  checked?: { at: string; app_version: string; content_version: string; failed?: boolean };
 }
 
 /**
@@ -74,6 +79,22 @@ export class RemoteContentStoreService {
       console.error(`[REMOTE CONTENT] Stored bundle ${pack} ${version} is not valid json`, error);
       return null;
     }
+  }
+
+  public async writeBundle(pack: string, version: string, text: string) {
+    await this.writeText(this.getBundlePath(pack, version), text);
+  }
+
+  /** Delete every stored pack and the state. Throws if stored files could not be deleted */
+  public async deleteAll() {
+    const folder = { path: this.baseFolder, directory: Directory.Data };
+    try {
+      await Filesystem.stat(folder);
+    } catch (error) {
+      if (isMissingFileError(error)) return;
+      throw error;
+    }
+    await Filesystem.rmdir({ ...folder, recursive: true });
   }
 
   /** Delete a stored version of a pack. Failures are logged, not thrown */
