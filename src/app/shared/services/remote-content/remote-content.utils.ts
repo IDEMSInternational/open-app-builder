@@ -29,7 +29,8 @@ function parseVersion(version: string) {
 
 /**
  * Reason a stored pack must not be applied by this app, or undefined if it can be.
- * A pack built from older content than the app's bundled content would undo newer content.
+ * A pack built from older content than the app's bundled content would undo newer content, so if
+ * the app has a content version, a pack without a comparable one is skipped too.
  */
 export function getRemoteContentSkipReason(
   pack: Pick<IRemoteContentBundle, "content_version" | "min_app_version">,
@@ -42,9 +43,12 @@ export function getRemoteContentSkipReason(
       return `requires app version ${min_app_version} (app is ${app.appVersion})`;
     }
   }
-  if (content_version && app.contentVersion) {
+  if (parseVersion(app.contentVersion)) {
     const comparison = compareVersions(content_version, app.contentVersion);
-    if (comparison !== undefined && comparison < 0) {
+    if (comparison === undefined) {
+      return `content version "${content_version}" can't be compared with bundled ${app.contentVersion}`;
+    }
+    if (comparison < 0) {
       return `content version ${content_version} is older than bundled ${app.contentVersion}`;
     }
   }
