@@ -34,7 +34,8 @@ describe("remote content utils", () => {
     const app = { appVersion: "0.27.0", contentVersion: "1.4.3" };
 
     it("allows a pack with no requirements", () => {
-      expect(getRemoteContentSkipReason({ content_version: "" }, app)).toBeUndefined();
+      const noBundledVersion = { ...app, contentVersion: "" };
+      expect(getRemoteContentSkipReason({ content_version: "" }, noBundledVersion)).toBeUndefined();
     });
 
     it("skips a pack that needs a newer app", () => {
@@ -62,12 +63,21 @@ describe("remote content utils", () => {
       expect(getRemoteContentSkipReason({ content_version: "1.5.0" }, app)).toBeUndefined();
     });
 
-    it("allows a pack when either content version is missing or not numeric", () => {
-      const noBundledVersion = { ...app, contentVersion: "" };
-      expect(
-        getRemoteContentSkipReason({ content_version: "1.0.0" }, noBundledVersion)
-      ).toBeUndefined();
-      expect(getRemoteContentSkipReason({ content_version: "draft" }, app)).toBeUndefined();
+    it("skips a pack without a comparable content version when the app has one", () => {
+      expect(getRemoteContentSkipReason({ content_version: "" }, app)).toContain("compared");
+      expect(getRemoteContentSkipReason({ content_version: "draft" }, app)).toContain("compared");
+    });
+
+    it("allows a pack when the app has no comparable content version", () => {
+      for (const contentVersion of ["", "draft"]) {
+        for (const content_version of ["", "1.0.0"]) {
+          const result = getRemoteContentSkipReason(
+            { content_version },
+            { ...app, contentVersion }
+          );
+          expect(result).toBeUndefined();
+        }
+      }
     });
   });
 
