@@ -32,7 +32,6 @@ import {
   REMOTE_CONTENT_RETRY_INTERVAL_MS,
   REMOTE_CONTENT_DOWNLOAD_RETRY_BASE_DELAY_MS,
   REMOTE_CONTENT_DOWNLOAD_RETRY_LIMIT,
-  REMOTE_CONTENT_STARTUP_TIMEOUT_MS,
   sha256Hex,
 } from "./remote-content.utils";
 
@@ -89,17 +88,9 @@ export class RemoteContentService extends AsyncServiceBase {
     this.registerTemplateActionHandlers();
     this.packNames = this.deploymentService.config.remote_content?._packs || [];
     if (this.packNames.length === 0) return;
-    const startup = { timedOut: false };
-    let applied = false;
-    const applyPacks = this.applyStoredPacks(startup)
-      .catch((error) => console.error("[REMOTE CONTENT] Failed to apply stored packs", error))
-      .finally(() => (applied = true));
-    const timeout = _wait(REMOTE_CONTENT_STARTUP_TIMEOUT_MS).then(() => {
-      if (applied) return;
-      startup.timedOut = true;
-      console.error("[REMOTE CONTENT] Timed out applying stored packs, using bundled content");
-    });
-    await Promise.race([applyPacks, timeout]);
+    await this.applyStoredPacks().catch((error) =>
+      console.error("[REMOTE CONTENT] Failed to apply stored packs", error)
+    );
     this.recordActivePacks();
 
     // Not awaited: downloads must not delay startup
@@ -141,13 +132,11 @@ export class RemoteContentService extends AsyncServiceBase {
 
   /**
    * Activate any pending pack versions that this app can use, then register each pack's active
-   * version. Every pack is read before any is registered, and nothing is registered or stored if
-   * startup has timed out by then (the update check then owns the state), so a launch applies all
-   * packs or none. Versions replaced, unusable or of packs no longer configured are deleted once
-   * the new state is stored. A pack whose active version could not be read is left as stored, and
-   * so is everything if the state could not be read.
+   * version. Versions replaced, unusable or of packs no longer configured are deleted once the new
+   * state is stored. A pack whose active version could not be read is left as stored, and so is
+   * everything if the state could not be read.
    */
-  private async applyStoredPacks(startup: { timedOut: boolean }) {
+  private async applyStoredPacks() {
     const state = await this.store.readState();
     const obsolete: IPackVersionRef[] = [];
     const usable: { bundle: IRemoteContentBundle; version: string }[] = [];
@@ -172,7 +161,6 @@ export class RemoteContentService extends AsyncServiceBase {
         console.error(`[REMOTE CONTENT] Could not read stored ${pack}`, error);
       }
     }
-    if (startup.timedOut) return;
     for (const { bundle, version } of usable) {
       this.appDataService.registerRemoteContentPack(filterSupportedFlowTypes(bundle), version);
       this.activePacks.push({ pack: bundle.pack, version });
@@ -265,7 +253,7 @@ export class RemoteContentService extends AsyncServiceBase {
       return;
     }
     const state = await this.store.readState();
-    // Reflects stored versions even if the check stops here, e.g. after a startup timeout
+    // Reflects stored versions even if the check stops below
     this.setUpdatePending(this.hasUsablePending(state));
     if (this.networkService.isOffline()) return;
     if (!force && this.checkedRecently(state)) return;

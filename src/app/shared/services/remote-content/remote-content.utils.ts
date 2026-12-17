@@ -10,9 +10,6 @@ import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils";
 /** Folder (within the deployment's local storage) holding downloaded content packs */
 export const REMOTE_CONTENT_STORAGE_FOLDER = "remote_content";
 
-/** Longest wait for stored packs at startup, which delays globals and translations */
-export const REMOTE_CONTENT_STARTUP_TIMEOUT_MS = 5000;
-
 /** Minimum interval between automatic checks for new pack versions */
 export const REMOTE_CONTENT_CHECK_INTERVAL_MS = 1000 * 60 * 60; // 1 hour
 
