@@ -62,6 +62,21 @@ Docs: `documentation/docs/developers/` (quickstart, `deployments.md`, `workflows
   `variables.scss`: palettes are set on `[data-theme] body` (`theme-selectors.scss`), so a `:root` value
   can't refer to them. Global variables (spacing, font sizes, line-heights) do need a base value in
   `src/theme/variables.scss` rather than a fallback. (verified 2026-11-05: plh_progress_summary)
+- **Write px text sizes as `text-size.scaled(16px)`, so they grow with the device text size.** A plain px
+  `font`, `font-size` or `line-height`, or a px value for a custom property that holds a text size, stays
+  fixed when the text size setting (iOS Dynamic Type) is larger. `scaled()` (`src/theme/_text-size.scss`,
+  `@use "/src/theme/text-size";`) turns it into a multiple of `--text-px`, so nothing changes at the default
+  size. Theme variables whose name contains `font-size` or starts with `line-height` are converted
+  automatically; a `var()` fallback needs no wrapping. Sizes that should stay fixed (icons sized with
+  `font-size`, debug and feedback tooling) stay px, with a comment saying why. This is a convention, not a lint
+  rule: check styles in new code and in master merges. Details: `documentation/docs/developers/styling.md`
+  → Text sizes. (verified 2026-12-01)
+- **`rem` spacing grows with the text size on iOS, past the 200% limit, and not at all on Android.** iOS sets
+  the root font size from Dynamic Type; Android's WebView text zoom only scales font sizes and px line heights.
+  Spacing that must keep its size (e.g. pop-up side margins, which otherwise squeeze the content) uses
+  `text-size.default-rem(2)` (`src/theme/_text-size.scss`). A long word in a flex row overflows unless the
+  text has `min-width: 0` (display groups set it for text, title and display group children). Check large
+  text on both platforms. (verified 2026-12-02: MX pop-ups and activity header, PR #3818 review)
 - **Markdown inserted with `[innerHTML]="… | markdown"` can't be styled from the component's SCSS**
   (emulated encapsulation), so the global `p` margin from `src/theme/_typography.scss` applies. For short
   labels inside a component, interpolate plain text (`{{ params().title }}`) as `plh_progress_bar` does,
@@ -71,3 +86,13 @@ Docs: `documentation/docs/developers/` (quickstart, `deployments.md`, `workflows
   `.ion-page-hidden { display: none }`, and `display: none` cancels CSS animations, so they restart on
   return. To play only on a real change, the component has to track that itself. (verified 2026-11-05:
   plh_progress_summary, footer navigation then back)
+- **A new deployment content repo can't sync until an org admin shares the org secrets with it.** In
+  ParentingForLifelongHealth, `GDRIVE_CREDENTIALS`, `GDRIVE_TOKEN`, `PAT` and `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`
+  are org secrets shared with selected repos only (others, e.g. App Store / iOS certs, reach every repo). Check
+  with `gh api repos/<org>/<repo>/actions/organization-secrets`. Easiest setup for a new repo: an empty repo
+  plus a copy of a sibling's `.github/`, `.gitignore`, `encrypted/.gitignore`, `actions.env` and `config.ts`.
+  (found 2026-11-27: plh-kids-teens-app-ug-content)
+- **Stacked PRs (base branch not `master`) get no build or unit-test CI.** `.github/workflows/test-build.yml`
+  only runs on `pull_request` into `master`, so a PR based on another feature branch shows just the label
+  checks. Run `yarn test:unit` and `yarn test:workspaces` locally for each stacked branch; CI runs once the
+  PR is retargeted to `master`. (found 2026-12-08: #3878/#3879 stacked on #3877)

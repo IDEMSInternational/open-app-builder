@@ -16,6 +16,7 @@ nav:
   - Authors:
       - authors/quickstart.md
       - authors/navigation-triggers.md
+      - authors/scroll.md
       - authors/notifications.md
       - authors/feedback.md
       - authors/actions.md

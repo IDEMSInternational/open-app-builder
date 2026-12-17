@@ -1,3 +1,5 @@
+@use "/src/theme/text-size";
+
 $badge-border-radius: var(--plh-course-sub-item-badge-border-radius, 50px);
 
 :host {
@@ -9,7 +11,8 @@ $badge-border-radius: var(--plh-course-sub-item-badge-border-radius, 50px);
   container-type: inline-size;
 
   width: 100%;
-  min-height: 3.5rem;
+  // Grows with the content only, not with the root font size
+  min-height: text-size.default-rem(3.5);
   display: flex;
   flex-flow: row wrap;
   justify-content: space-between;
@@ -98,7 +101,8 @@ $badge-border-radius: var(--plh-course-sub-item-badge-border-radius, 50px);
   @container (max-width: 320px) {
     .state-container {
       ion-icon {
-        font-size: 2rem;
+        // Keeps its size at large text sizes: the whole row is tappable
+        font-size: text-size.default-rem(2);
       }
     }
   }

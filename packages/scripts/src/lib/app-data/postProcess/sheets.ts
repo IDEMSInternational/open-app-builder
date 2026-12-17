@@ -73,7 +73,7 @@ export class SheetsPostProcessor {
     if (this.remoteSources.length > 0 && !this.activeDeployment.git?.content_tag_latest) {
       Logger.warning({
         msg1: "Remote sheets folders are set, but config.git.content_tag_latest is not",
-        msg2: "Content packs have no content version, so apps with newer built-in content still use packs published before their release",
+        msg2: "Content packs are written without a content version: apps built with one ignore them, and apps built without one apply them",
       });
     }
   }
