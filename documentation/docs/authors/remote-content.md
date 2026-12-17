@@ -22,7 +22,7 @@ An app ignores a pack it can't safely use, and carries on with its built-in shee
 
 | Rule | Why |
 | --- | --- |
-| The pack was built from an older content version than the content built into the app | After an app release, packs published before it would otherwise undo the newer content. The content version is `git.content_tag_latest` in the deployment config when the pack was synced. Publish a new pack after a release to update content again. Only a newer content version counts: an app built without a new `content_tag_latest` still uses packs synced from the same content version, in place of its own copies of those sheets |
+| The pack was built from an older content version than the content built into the app | After an app release, packs published before it would otherwise undo the newer content. The content version is `git.content_tag_latest` in the deployment config when the pack was synced. Publish a new pack after a release to update content again. Only a newer content version counts: an app built without a new `content_tag_latest` still uses packs synced from the same content version, in place of its own copies of those sheets. Without a `content_tag_latest` there is nothing to compare, so the sync warns |
 | The pack's folder sets `min_app_version`, and the app was built with an older app-builder version | For content that relies on a feature only newer apps have. Without `min_app_version`, every app version uses the pack |
 
 ### What a pack replaces
@@ -53,7 +53,7 @@ Folder properties, on the `sheets_folders` entry:
 
 | Property | Description |
 | --- | --- |
-| `remote` | Publish the flows from this folder as a content pack. The pack is named after the folder's `name` |
+| `remote` | Publish the flows from this folder as a content pack. The pack is named after the folder's `name`, which is also used for its folder and file names in storage, so use a stable name without spaces or slashes |
 | `min_app_version` | Optional. The lowest app-builder version that may use the pack, e.g. `"0.27.0"`. This is the version of open-app-builder the app was built with, which templates can show with `@fields._app_version`, not the version number in the app stores. A value that is not a version number stops every app from using the pack. Not checked if unset |
 
 Storage properties, on `config.remote_content`:
@@ -72,7 +72,7 @@ A sheet belongs to the pack of the folder its winning copy comes from. If the sa
 
 ## Publishing a pack
 
-Each sync writes every pack to the deployment's `app_data/remote_content/{pack}/` folder:
+`yarn workflow sync` (or `sync_sheets`) writes every pack to the deployment's `app_data/remote_content/{pack}/` folder, replacing what was there. It doesn't upload anything, and the beta sheet sync doesn't write packs:
 
 - `{pack}.sheets.{version}.json`: the pack's sheets and their translations. `{version}` is a fingerprint of the file, so every change gets a new name.
 - `{pack}.content.json`: the manifest, which tells the app the current version.
@@ -92,7 +92,7 @@ Upload both files to storage so that it holds:
 
 **Rolling back.** Upload the manifest of an earlier version again, with its sheets file if it was deleted. Apps that downloaded the newer version but haven't applied it yet drop it, and apps that already applied it download the earlier version and use it from their next start.
 
-**Translations.** The pack includes the translations of its sheets' text, taken from the deployment's translations at the time of the sync. New text is shown in the source language until its translations have been added to the deployment and a new pack is published.
+**Translations.** The pack includes the translations of its sheets' text, taken from the deployment's translations at the time of the sync. New text is shown in the source language until its translations have been added to the deployment and a new pack is published. Translations apply by source text across the whole app, so a pack that changes the translation of a common text such as "Back" changes it on every page, not only in the pack's sheets.
 
 ## Using remote content in templates
 
