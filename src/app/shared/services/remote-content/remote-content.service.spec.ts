@@ -27,17 +27,19 @@ const stored = (version: string, content_version = "1.0.0") => ({
 });
 
 /**
- * In-memory store, with files keyed `{pack}/{version}`; an Error as a file fails its read.
- * Records reads and writes in order
+ * In-memory store, with files keyed `{pack}/{version}`; an Error as a file fails its read, and
+ * `stateReadError` fails reading the state. Records reads and writes in order
  */
 class MockRemoteContentStore implements Partial<RemoteContentStoreService> {
   public operations: string[] = [];
+  public stateReadError?: Error;
   constructor(
     public state: IRemoteContentState,
     public bundles: Record<string, unknown> = {}
   ) {}
   public async readState() {
     this.operations.push("readState");
+    if (this.stateReadError) throw this.stateReadError;
     return JSON.parse(JSON.stringify(this.state));
   }
   public async writeState(state: IRemoteContentState) {
@@ -164,16 +166,31 @@ describe("RemoteContentService", () => {
     expect(store.operations).toEqual(["readState", "writeState", "delete pack_1/v2"]);
   });
 
-  it("leaves a pack as stored if its files can't be read, and applies the others", async () => {
+  it("applies the active version and keeps a pending one that can't be read", async () => {
     const state: IRemoteContentState = {
-      packs: {
-        pack_1: { active: stored("v1"), pending: stored("v2") },
-        pack_2: { active: stored("v1") },
-      },
+      packs: { pack_1: { active: stored("v1"), pending: stored("v2") } },
     };
     const store = new MockRemoteContentStore(state, {
       "pack_1/v1": bundle("pack_1"),
       "pack_1/v2": new Error("read failed"),
+    });
+    spyOn(console, "error");
+    await createService(store).ready();
+    expect(appData.registerRemoteContentPack).toHaveBeenCalledOnceWith(jasmine.anything(), "v1");
+    await settle();
+    expect(store.state).toEqual(state);
+    expect(store.operations).toEqual(["readState"]);
+  });
+
+  it("leaves a pack as stored if its active version can't be read, and applies the others", async () => {
+    const state: IRemoteContentState = {
+      packs: {
+        pack_1: { active: stored("v1") },
+        pack_2: { active: stored("v1") },
+      },
+    };
+    const store = new MockRemoteContentStore(state, {
+      "pack_1/v1": new Error("read failed"),
       "pack_2/v1": bundle("pack_2"),
     });
     spyOn(console, "error");
@@ -182,6 +199,21 @@ describe("RemoteContentService", () => {
       jasmine.objectContaining({ pack: "pack_2" }),
       "v1"
     );
+    await settle();
+    expect(store.operations).toEqual(["readState"]);
+  });
+
+  it("applies and stores nothing if the stored state can't be read", async () => {
+    const store = new MockRemoteContentStore(
+      { packs: { pack_1: { active: stored("v1") } } },
+      {
+        "pack_1/v1": bundle("pack_1"),
+      }
+    );
+    store.stateReadError = new Error("read failed");
+    spyOn(console, "error");
+    await createService(store).ready();
+    expect(appData.registerRemoteContentPack).not.toHaveBeenCalled();
     await settle();
     expect(store.operations).toEqual(["readState"]);
   });

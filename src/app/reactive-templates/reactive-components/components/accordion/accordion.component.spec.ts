@@ -97,10 +97,11 @@ describe("AccordionSectionComponent", () => {
       value: "Section title",
     });
     const element: HTMLElement = fixture.nativeElement;
+    const title = element.querySelector<HTMLIonLabelElement>(".accordion-section-title");
+    // Once a spec has registered Ionic's elements, ion-label reports no text until it has loaded
+    await title.componentOnReady?.();
 
-    expect(element.querySelector(".accordion-section-title").textContent.trim()).toBe(
-      "Section title"
-    );
+    expect(title.textContent.trim()).toBe("Section title");
     expect(headerIcon(element).name).toBe("arrow-down-circle");
   });
 

@@ -1,7 +1,11 @@
 import { Injectable } from "@angular/core";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { DeploymentService } from "../deployment/deployment.service";
-import { isMissingFileError, REMOTE_CONTENT_STORAGE_FOLDER } from "./remote-content.utils";
+import {
+  isMissingFileError,
+  isPlainObject,
+  REMOTE_CONTENT_STORAGE_FOLDER,
+} from "./remote-content.utils";
 
 /** A stored version of a content pack */
 export interface IStoredContentPackVersion {
@@ -34,17 +38,22 @@ export class RemoteContentStoreService {
     return `${this.deploymentService.config.name}/${REMOTE_CONTENT_STORAGE_FOLDER}`;
   }
 
-  /** Read the stored state, or an empty state if none is stored or it cannot be read */
+  /**
+   * Read the stored state, or an empty state if none is stored or the stored file is not valid.
+   * Throws if the file could not be read, so that callers don't replace a state they haven't seen.
+   */
   public async readState(): Promise<IRemoteContentState> {
+    const text = await this.readText("state.json");
+    if (text === null) return { packs: {} };
+    let state: unknown;
     try {
-      const text = await this.readText("state.json");
-      if (text) {
-        const state = JSON.parse(text);
-        if (state?.packs && typeof state.packs === "object") return state;
-      }
-    } catch (error) {
-      console.error("[REMOTE CONTENT] Could not read stored state", error);
+      state = JSON.parse(text);
+    } catch {
+      state = undefined;
     }
+    if (isPlainObject(state) && isPlainObject(state.packs)) return state as IRemoteContentState;
+    // Can't be read on a later attempt either, so it is replaced by the next state stored
+    console.error("[REMOTE CONTENT] Stored state is not valid, starting from an empty state");
     return { packs: {} };
   }
 

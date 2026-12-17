@@ -56,8 +56,8 @@ export class RemoteContentService extends AsyncServiceBase {
    * Activate any pending pack versions that this app can use, then register each pack's active
    * version. Every pack is read before any is registered, and nothing is registered or stored if
    * startup has timed out by then, so a launch applies all packs or none. Versions replaced or
-   * found unusable are deleted once the new state is stored. A pack whose files could not be read
-   * is left as stored.
+   * found unusable are deleted once the new state is stored. A pack whose active version could
+   * not be read is left as stored, and so is everything if the state could not be read.
    */
   private async applyStoredPacks(packNames: string[], startup: { timedOut: boolean }) {
     const state = await this.store.readState();
@@ -90,15 +90,17 @@ export class RemoteContentService extends AsyncServiceBase {
 
   /**
    * Activate a pack's pending version if this app can use it, and read the bundle to apply.
-   * Updates `packState` in place. Throws if a stored file could not be read.
+   * Updates `packState` in place. A pending version that can't be read is kept for the next
+   * launch. Throws if the active version could not be read.
    */
   private async loadStoredPack(pack: string, packState: IRemoteContentState["packs"][string]) {
     const obsolete: string[] = [];
     let changed = false;
     let bundle: unknown;
     const { pending } = packState;
-    if (pending) {
-      const pendingBundle = await this.store.readBundle(pack, pending.version);
+    const pendingRead = pending && (await this.readPendingBundle(pack, pending.version));
+    if (pending && pendingRead) {
+      const pendingBundle = pendingRead.bundle;
       const valid = isRemoteContentBundle(pendingBundle, pack);
       const skipReason = valid ? this.getSkipReason(pendingBundle) : undefined;
       if (valid && !skipReason) {
@@ -134,6 +136,16 @@ export class RemoteContentService extends AsyncServiceBase {
       return { packState, obsolete, changed };
     }
     return { packState, obsolete, changed, bundle, version: active.version };
+  }
+
+  /** Read a pending version's bundle, or undefined if its file could not be read */
+  private async readPendingBundle(pack: string, version: string) {
+    try {
+      return { bundle: await this.store.readBundle(pack, version) };
+    } catch (error) {
+      console.error(`[REMOTE CONTENT] Could not read pending ${pack} ${version}`, error);
+      return undefined;
+    }
   }
 
   private getSkipReason(

@@ -26,7 +26,11 @@ Changes to this iframe must be manually redeployed on hosting platform
     </style>
   </head>
   <body>
-    <iframe id="player" allow="autoplay; encrypted-media" frameborder="0"></iframe>
+    <iframe
+      id="player"
+      allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+      frameborder="0"
+    ></iframe>
     <script>
       const params = new URLSearchParams(window.location.search);
       const videoId = params.get("v");
