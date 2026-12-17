@@ -10,7 +10,7 @@ Remote content lets a deployment update some of its content without releasing a 
 ## How it works
 
 1. **Sync.** The sheets in a remote folder are built into the app as usual, so a new install always works offline. The sync also writes them as a content pack, to be uploaded to storage.
-2. **Check.** The app looks for a new version of each pack when it starts and when it is brought back to the foreground, at most once an hour. Checking and downloading happen in the background and never delay the app.
+2. **Check.** The app looks for a new version of each pack when it starts and when it is brought back to the foreground, at most once an hour after a check that succeeded. If a download fails, for example because the sheets file isn't uploaded yet, the app tries again the next time it starts or is brought back to the foreground. Checking and downloading happen in the background and never delay the app.
 3. **Download.** A new version is downloaded, checked, and stored on the device. Nothing changes on screen yet.
 4. **Apply.** The next time the app starts, the stored version is used in place of the built-in sheets with the same names. Sheets that are new in the pack are added. Until then, the app keeps using the version it started with.
 
@@ -108,7 +108,7 @@ Two actions manage packs:
 | Action | Effect |
 | --- | --- |
 | `content_pack: download` | Check for new versions now, ignoring the hourly limit. Add a pack name to check just that pack: `content_pack: download: app_globals`. The following actions run once the check has finished |
-| `content_pack: reset` | Delete every downloaded pack. The app uses its built-in content from the next start |
+| `content_pack: reset` | Delete every downloaded pack. This clears the downloads rather than switching remote content off: the next check (at the next start, or when the app is brought back to the foreground) downloads the published version again, and the start after that uses it. Until the app restarts, the packs already in use stay in use and `@fields._remote_content_version` still shows them. To stop users getting a version, publish an earlier one (see [Rolling back](#publishing-a-pack)) |
 
 To apply a downloaded update straight away, restart the app with `emit: force_restart`. For example, a banner on the home screen:
 
@@ -122,5 +122,6 @@ A restart reloads the app at its home screen, so only offer it where the user wo
 ## Testing and debugging
 
 - Messages from remote content start with `[REMOTE CONTENT]` in the console, including why a pack was not used. Error reports are tagged `remote_content` with the packs in use.
-- On web, downloaded packs are stored in the browser for that site. Run `content_pack: reset` or clear the site's data to go back to built-in content.
+- On web, downloaded packs are stored in the browser for that site, and clearing the site's data deletes them.
+- To see the built-in content once, run `content_pack: reset` and restart the app straight away. That start uses the built-in content, then downloads the published version again, which the start after uses. Bringing the app back from the background before restarting downloads it sooner, so that restart already uses it.
 - To test a new pack on a device without waiting an hour, run `content_pack: download` from a debug page, then restart the app.

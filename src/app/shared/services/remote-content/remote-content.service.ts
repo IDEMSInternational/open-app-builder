@@ -249,8 +249,10 @@ export class RemoteContentService extends AsyncServiceBase {
       console.error(`[REMOTE CONTENT] "${pack}" is not one of this app's content packs`);
       return;
     }
-    if (this.networkService.isOffline()) return;
     const state = await this.store.readState();
+    // Reflects stored versions even if the check stops here, e.g. after a startup timeout
+    this.setUpdatePending(this.hasUsablePending(state));
+    if (this.networkService.isOffline()) return;
     if (!force && this.checkedRecently(state)) return;
     const provider = await this.getProvider();
     if (!provider) return;
@@ -275,7 +277,15 @@ export class RemoteContentService extends AsyncServiceBase {
       };
     }
     await this.storeState(state, obsolete);
-    this.setUpdatePending(this.packNames.some((name) => !!state.packs[name]?.pending));
+    this.setUpdatePending(this.hasUsablePending(state));
+  }
+
+  /** Whether a stored pending version will be applied at the next launch */
+  private hasUsablePending(state: IRemoteContentState) {
+    return this.packNames.some((name) => {
+      const { pending } = state.packs[name] || {};
+      return !!pending && !this.getSkipReason(pending);
+    });
   }
 
   /** Whether every pack was checked within the interval, by this app and content version */
@@ -287,7 +297,9 @@ export class RemoteContentService extends AsyncServiceBase {
     ) {
       return false;
     }
-    return Date.now() - new Date(checked.at).getTime() < REMOTE_CONTENT_CHECK_INTERVAL_MS;
+    // A time in the future (e.g. a clock since corrected) or an invalid one doesn't count
+    const elapsed = Date.now() - new Date(checked.at).getTime();
+    return elapsed >= 0 && elapsed < REMOTE_CONTENT_CHECK_INTERVAL_MS;
   }
 
   /**
@@ -362,7 +374,8 @@ export class RemoteContentService extends AsyncServiceBase {
   private async downloadBundle(pack: string, version: string, provider: IRemoteAssetProvider) {
     const bundlePath = `${pack}/${getRemoteContentBundleFileName(pack, version)}`;
     const downloaded = await this.withRetry(`bundle ${pack}`, async () => {
-      const text = await provider.downloadFileAsText(bundlePath);
+      // Not cached, so a retry doesn't get a failed response again
+      const text = await provider.downloadFileAsText(bundlePath, { noCache: true });
       if (!text) return null;
       if (sha256Hex(text) !== version) {
         throw new Error(`${bundlePath} does not match its version`);

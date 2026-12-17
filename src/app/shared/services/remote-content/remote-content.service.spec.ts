@@ -158,7 +158,10 @@ describe("RemoteContentService", () => {
     containers = signal([]);
   });
 
-  /** Offline unless a provider is given, so startup tests only see startup reads and writes */
+  /**
+   * Offline unless a provider is given, so startup tests only see startup reads and writes, plus
+   * the update check reading the stored state to show any pending update
+   */
   const createService = (
     store: MockRemoteContentStore,
     deploymentConfig = config(),
@@ -215,7 +218,7 @@ describe("RemoteContentService", () => {
     );
     expect(service.activePacks).toEqual([{ pack: "pack_1", version: "v1" }]);
     await settle();
-    expect(store.operations).toEqual(["readState"]);
+    expect(store.operations).toEqual(["readState", "readState"]);
   });
 
   it("deletes stored packs that are not in the deployment's pack list", async () => {
@@ -232,6 +235,7 @@ describe("RemoteContentService", () => {
       "writeState",
       "delete old_pack/v1",
       "delete old_pack/v2",
+      "readState",
     ]);
   });
 
@@ -244,7 +248,7 @@ describe("RemoteContentService", () => {
     expect(appData.registerRemoteContentPack).toHaveBeenCalledOnceWith(jasmine.anything(), "v2");
     await settle();
     expect(store.state.packs.pack_1).toEqual({ active: stored("v2") });
-    expect(store.operations).toEqual(["readState", "writeState", "delete pack_1/v1"]);
+    expect(store.operations).toEqual(["readState", "writeState", "delete pack_1/v1", "readState"]);
   });
 
   it("keeps the active version when the pending one is invalid", async () => {
@@ -256,7 +260,7 @@ describe("RemoteContentService", () => {
     expect(appData.registerRemoteContentPack).toHaveBeenCalledOnceWith(jasmine.anything(), "v1");
     await settle();
     expect(store.state.packs.pack_1).toEqual({ active: stored("v1") });
-    expect(store.operations).toEqual(["readState", "writeState", "delete pack_1/v2"]);
+    expect(store.operations).toEqual(["readState", "writeState", "delete pack_1/v2", "readState"]);
   });
 
   const unusablePending = {
@@ -273,7 +277,12 @@ describe("RemoteContentService", () => {
       expect(appData.registerRemoteContentPack).toHaveBeenCalledOnceWith(jasmine.anything(), "v1");
       await settle();
       expect(store.state.packs.pack_1).toEqual({ active: stored("v1") });
-      expect(store.operations).toEqual(["readState", "writeState", "delete pack_1/v2"]);
+      expect(store.operations).toEqual([
+        "readState",
+        "writeState",
+        "delete pack_1/v2",
+        "readState",
+      ]);
       expect(store.bundles["pack_1/v1"]).toEqual(bundle("pack_1"));
     });
   }
@@ -297,7 +306,7 @@ describe("RemoteContentService", () => {
       "v1"
     );
     await settle();
-    expect(store.operations).toEqual(["readState"]);
+    expect(store.operations).toEqual(["readState", "readState"]);
   });
 
   it("removes an active version whose bundle is missing", async () => {
@@ -375,7 +384,7 @@ describe("RemoteContentService", () => {
     flush();
     expect(appData.registerRemoteContentPack).not.toHaveBeenCalled();
     expect(service.activePacks).toEqual([]);
-    expect(store.operations).toEqual(["readState"]);
+    expect(store.operations).toEqual(["readState", "readState"]);
   }));
 
   it("does not report a timeout when stored packs are applied in time", fakeAsync(() => {
@@ -412,7 +421,7 @@ describe("RemoteContentService", () => {
       await settle();
       expect(provider.requests).toEqual([
         { path: "pack_1/pack_1.content.json", noCache: true },
-        { path: `pack_1/pack_1.sheets.${version}.json`, noCache: undefined },
+        { path: `pack_1/pack_1.sheets.${version}.json`, noCache: true },
       ]);
       expect(store.state.packs.pack_1.pending).toEqual(
         jasmine.objectContaining({ version, content_version: "1.0.1" })
@@ -527,12 +536,65 @@ describe("RemoteContentService", () => {
       });
     }
 
+    it("checks when the last check's time is in the future", async () => {
+      const provider = new MockRemoteAssetProvider(publish(bundle("pack_1")).files);
+      const inAnHour = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+      const store = new MockRemoteContentStore({
+        packs: {},
+        checked: checkedNow({ at: inAnHour }),
+      });
+      await createService(store, config(), provider).ready();
+      await settle();
+      expect(provider.requests.length).toEqual(2);
+    });
+
+    const earlyStops = { offline: false, "checked within the hour": true };
+    for (const [reason, online] of Object.entries(earlyStops)) {
+      it(`shows a stored pending version when the check stops early (${reason})`, async () => {
+        // A pending version startup could not read is left for the next launch
+        const store = new MockRemoteContentStore(
+          {
+            packs: {
+              pack_1: { active: stored("v1"), pending: stored("v2") },
+              pack_2: { pending: { ...stored("v2"), min_app_version: "0.28.0" } },
+            },
+            checked: checkedNow(),
+          },
+          {
+            "pack_1/v1": bundle("pack_1"),
+            "pack_1/v2": new Error("read failed"),
+            "pack_2/v2": new Error("read failed"),
+          }
+        );
+        spyOn(console, "error");
+        const provider = online ? new MockRemoteAssetProvider() : undefined;
+        await createService(store, twoPacksConfig(), provider).ready();
+        await settle();
+        expect(systemVariables.CONTENT_PACK_UPDATE_PENDING).toEqual("true");
+        expect(provider?.requests ?? []).toEqual([]);
+      });
+    }
+
+    it("does not show a stored pending version this app can't use as an update", async () => {
+      const store = new MockRemoteContentStore(
+        {
+          packs: { pack_1: { pending: { ...stored("v2"), min_app_version: "0.28.0" } } },
+          checked: checkedNow(),
+        },
+        { "pack_1/v2": new Error("read failed") }
+      );
+      spyOn(console, "error");
+      await createService(store).ready();
+      await settle();
+      expect(systemVariables.CONTENT_PACK_UPDATE_PENDING).toEqual("false");
+    });
+
     it("does not check while offline", async () => {
       const store = new MockRemoteContentStore({ packs: {} });
       const service = createService(store);
       await service.ready();
       await service.checkForUpdates({ force: true });
-      expect(store.operations).toEqual(["readState"]);
+      expect(store.operations).not.toContain("writeState");
     });
 
     it("ignores a download request for a pack this app does not have", async () => {

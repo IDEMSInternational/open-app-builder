@@ -76,11 +76,13 @@ export class RemoteContentStoreService {
   /** Delete every stored pack and the state. Throws if stored files could not be deleted */
   public async deleteAll() {
     const folder = { path: this.baseFolder, directory: Directory.Data };
-    const stored = await Filesystem.stat(folder).then(
-      () => true,
-      () => false
-    );
-    if (stored) await Filesystem.rmdir({ ...folder, recursive: true });
+    try {
+      await Filesystem.stat(folder);
+    } catch (error) {
+      if (isMissingFileError(error)) return;
+      throw error;
+    }
+    await Filesystem.rmdir({ ...folder, recursive: true });
   }
 
   /** Delete a stored version of a pack. Failures are logged, not thrown */
