@@ -1,6 +1,5 @@
 import { Injectable } from "@angular/core";
 import { IRemoteContentBundle } from "data-models";
-import { _wait } from "shared/src/utils/async-utils";
 import { AsyncServiceBase } from "../asyncService.base";
 import { AppDataService } from "../data/app-data.service";
 import { DeploymentService } from "../deployment/deployment.service";
@@ -13,7 +12,6 @@ import {
   filterSupportedFlowTypes,
   getRemoteContentSkipReason,
   isRemoteContentBundle,
-  REMOTE_CONTENT_STARTUP_TIMEOUT_MS,
 } from "./remote-content.utils";
 
 /**
@@ -39,27 +37,18 @@ export class RemoteContentService extends AsyncServiceBase {
   private async initialise() {
     const packNames = this.deploymentService.config.remote_content?._packs || [];
     if (packNames.length === 0) return;
-    const startup = { timedOut: false };
-    let applied = false;
-    const applyPacks = this.applyStoredPacks(packNames, startup)
-      .catch((error) => console.error("[REMOTE CONTENT] Failed to apply stored packs", error))
-      .finally(() => (applied = true));
-    const timeout = _wait(REMOTE_CONTENT_STARTUP_TIMEOUT_MS).then(() => {
-      if (applied) return;
-      startup.timedOut = true;
-      console.error("[REMOTE CONTENT] Timed out applying stored packs, using bundled content");
-    });
-    await Promise.race([applyPacks, timeout]);
+    await this.applyStoredPacks(packNames).catch((error) =>
+      console.error("[REMOTE CONTENT] Failed to apply stored packs", error)
+    );
   }
 
   /**
    * Activate any pending pack versions that this app can use, then register each pack's active
-   * version. Every pack is read before any is registered, and nothing is registered or stored if
-   * startup has timed out by then, so a launch applies all packs or none. Versions replaced or
-   * found unusable are deleted once the new state is stored. A pack whose active version could
-   * not be read is left as stored, and so is everything if the state could not be read.
+   * version. Versions replaced or found unusable are deleted once the new state is stored. A pack
+   * whose active version could not be read is left as stored, and so is everything if the state
+   * could not be read.
    */
-  private async applyStoredPacks(packNames: string[], startup: { timedOut: boolean }) {
+  private async applyStoredPacks(packNames: string[]) {
     const state = await this.store.readState();
     const obsolete: { pack: string; version: string }[] = [];
     const usable: { bundle: IRemoteContentBundle; version: string }[] = [];
@@ -76,7 +65,6 @@ export class RemoteContentService extends AsyncServiceBase {
         console.error(`[REMOTE CONTENT] Could not read stored ${pack}`, error);
       }
     }
-    if (startup.timedOut) return;
     for (const { bundle, version } of usable) {
       this.appDataService.registerRemoteContentPack(filterSupportedFlowTypes(bundle), version);
       this.activePacks.push({ pack: bundle.pack, version });

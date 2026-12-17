@@ -3,9 +3,6 @@ import { FlowTypes, IRemoteContentBundle, REMOTE_CONTENT_FLOW_TYPES } from "data
 /** Folder (within the deployment's local storage) holding downloaded content packs */
 export const REMOTE_CONTENT_STORAGE_FOLDER = "remote_content";
 
-/** Longest wait for stored packs at startup, which delays globals and translations */
-export const REMOTE_CONTENT_STARTUP_TIMEOUT_MS = 5000;
-
 /**
  * Compare dot-separated numeric versions, e.g. `0.26.13` or `v1.4`. Missing parts count as 0.
  * @returns negative if `a` is older, positive if newer, 0 if equal, undefined if either is not

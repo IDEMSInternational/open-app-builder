@@ -4,7 +4,6 @@ import { AppDataService } from "../data/app-data.service";
 import { DeploymentService } from "../deployment/deployment.service";
 import { IRemoteContentState, RemoteContentStoreService } from "./remote-content-store.service";
 import { RemoteContentService } from "./remote-content.service";
-import { REMOTE_CONTENT_STARTUP_TIMEOUT_MS } from "./remote-content.utils";
 
 const bundle = (pack: string, content_version = "1.0.0"): IRemoteContentBundle => ({
   pack,
@@ -244,7 +243,7 @@ describe("RemoteContentService", () => {
     expect(appData.registerRemoteContentPack).not.toHaveBeenCalled();
   });
 
-  it("uses bundled content if stored packs take too long to read", fakeAsync(() => {
+  it("waits for stored packs to be read before it is ready", fakeAsync(() => {
     let resolveState: (state: IRemoteContentState) => void;
     const store = new MockRemoteContentStore(
       { packs: { pack_1: { active: stored("v1") } } },
@@ -254,57 +253,13 @@ describe("RemoteContentService", () => {
     const service = createService(store);
     let ready = false;
     service.ready().then(() => (ready = true));
-    tick(REMOTE_CONTENT_STARTUP_TIMEOUT_MS);
-    flushMicrotasks();
-    expect(ready).toBeTrue();
+    tick(30_000);
+    expect(ready).toBeFalse();
 
     resolveState(JSON.parse(JSON.stringify(store.state)));
     flushMicrotasks();
-    expect(appData.registerRemoteContentPack).not.toHaveBeenCalled();
-    flush();
-  }));
-
-  it("applies no packs and stores nothing if the timeout passes while reading them", fakeAsync(() => {
-    const store = new MockRemoteContentStore(
-      {
-        packs: {
-          pack_1: { active: stored("v1"), pending: stored("v2") },
-          pack_2: { active: stored("v1") },
-        },
-      },
-      { "pack_1/v1": bundle("pack_1"), "pack_1/v2": bundle("pack_1") }
-    );
-    let resolvePack2: (bundle: unknown) => void;
-    const readBundle = store.readBundle.bind(store);
-    spyOn(store, "readBundle").and.callFake((pack: string, version: string) =>
-      pack === "pack_2"
-        ? new Promise((resolve) => (resolvePack2 = resolve))
-        : readBundle(pack, version)
-    );
-    spyOn(console, "error");
-    const service = createService(store, twoPacksConfig());
-    service.ready();
-    tick(REMOTE_CONTENT_STARTUP_TIMEOUT_MS);
-    expect(store.readBundle).toHaveBeenCalledWith("pack_1", "v2");
-
-    resolvePack2(bundle("pack_2"));
-    flush();
-    expect(appData.registerRemoteContentPack).not.toHaveBeenCalled();
-    expect(service.activePacks).toEqual([]);
-    expect(store.operations).toEqual(["readState"]);
-  }));
-
-  it("does not report a timeout when stored packs are applied in time", fakeAsync(() => {
-    const store = new MockRemoteContentStore(
-      { packs: { pack_1: { active: stored("v1") } } },
-      { "pack_1/v1": bundle("pack_1") }
-    );
-    const service = createService(store);
-    spyOn(console, "error");
-    service.ready();
-    tick(REMOTE_CONTENT_STARTUP_TIMEOUT_MS);
-    flush();
+    expect(ready).toBeTrue();
     expect(service.activePacks).toEqual([{ pack: "pack_1", version: "v1" }]);
-    expect(console.error).not.toHaveBeenCalled();
+    flush();
   }));
 });
