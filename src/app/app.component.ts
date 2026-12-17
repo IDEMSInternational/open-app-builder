@@ -30,6 +30,7 @@ import { AppConfigService } from "./shared/services/app-config/app-config.servic
 import { TaskService } from "./shared/services/task/task.service";
 import { AppUpdateService } from "./shared/services/app-update/app-update.service";
 import { RemoteAssetService } from "./shared/services/remote-asset/remote-asset.service";
+import { RemoteContentService } from "./shared/services/remote-content/remote-content.service";
 import { FileManagerService } from "./shared/services/file-manager/file-manager.service";
 import { AsyncServiceBase } from "./shared/services/asyncService.base";
 import { SyncServiceBase } from "./shared/services/syncService.base";
@@ -144,6 +145,7 @@ export class AppComponent {
     private serverService: ServerService,
     private appUpdateService: AppUpdateService,
     private remoteAssetService: RemoteAssetService,
+    private remoteContentService: RemoteContentService,
     private shareService: ShareService,
     private fileManagerService: FileManagerService,
     private screenOrientationService: ScreenOrientationService,
@@ -254,6 +256,7 @@ export class AppComponent {
         this.taskService,
         this.taskActions,
         this.remoteAssetService,
+        this.remoteContentService,
       ],
       nonBlocking: [
         this.capacitorEventService,

@@ -1,5 +1,5 @@
 import { HttpClient } from "@angular/common/http";
-import { DEFAULT_APP_LANGUAGE_CODE } from "data-models";
+import { DEFAULT_APP_LANGUAGE_CODE, IRemoteContentBundle } from "data-models";
 import { Injectable, Optional } from "@angular/core";
 import { SHEETS_CONTENT_LIST, TRANSLATIONS_CONTENT_LIST } from "src/app/data/app-data";
 import { lastValueFrom } from "rxjs";
@@ -37,19 +37,54 @@ export class AppDataService extends SyncServiceBase {
     template: {},
     tour: {},
   };
+  /** Translation strings from registered remote content packs, by language code */
+  private remoteTranslations: IRemoteContentBundle["translations"] = {};
 
   private initialise() {
     this.addDataListMappings();
   }
 
-  /** Load translations strings from asset json file */
+  /**
+   * Add or replace flows with those of a remote content pack. Must be called before the flows are
+   * first read, as flows already loaded elsewhere are not updated.
+   */
+  public registerRemoteContentPack(bundle: IRemoteContentBundle, version: string) {
+    const { pack, contents, sheets, translations } = bundle;
+    for (const [type, entries] of Object.entries(contents)) {
+      const flow_type = type as FlowTypes.FlowType;
+      for (const entry of Object.values(entries)) {
+        const { flow_name } = entry;
+        const flow = sheets[flow_type]?.[flow_name];
+        if (!flow) {
+          console.warn(`[App Data] pack ${pack} has no data for [${flow_type}] "${flow_name}"`);
+          continue;
+        }
+        this.setContentsEntry({ ...entry, flow_type, _remote: { pack, version } });
+        this.addFlowToCache({ ...flow, flow_type, flow_name });
+      }
+    }
+    this.addDataListMappings();
+    for (const [language_code, strings] of Object.entries(translations || {})) {
+      this.remoteTranslations[language_code] = {
+        ...this.remoteTranslations[language_code],
+        ...strings,
+      };
+    }
+  }
+
+  /** Load translations strings from asset json file, with any remote content pack strings applied */
   public async getTranslationStrings(language_code: string) {
+    const remoteStrings = this.remoteTranslations[language_code];
     const contents = this.translationContents[language_code];
     if (contents) {
       const { filename } = contents;
       const assetPath = `${APP_DATA_BASE}/translations/${filename}`;
-      const strings = await lastValueFrom(this.http.get(assetPath));
-      return strings as { [source_string: string]: string };
+      const strings = (await lastValueFrom(this.http.get(assetPath))) as {
+        [source_string: string]: string;
+      };
+      return remoteStrings ? { ...strings, ...remoteStrings } : strings;
+    } else if (remoteStrings) {
+      return { ...remoteStrings };
     } else {
       // Source language strings are authored directly in sheets, so no translation file is expected
       if (language_code !== DEFAULT_APP_LANGUAGE_CODE) {
@@ -167,12 +202,8 @@ export class AppDataService extends SyncServiceBase {
   private async loadSheetFromJson<T extends FlowTypes.FlowTypeWithData>(
     contents: FlowTypes.FlowTypeBase
   ) {
-    const { flow_type, flow_subtype, flow_name } = contents;
-    let type_path = `${flow_type}`;
-    // Reactive template deployments (beta sync) keep flows flat within each flow_type folder
-    const useSubtypeFolder = !this.deploymentService?.config.useReactiveTemplates;
-    if (flow_subtype && useSubtypeFolder) type_path += `/${flow_subtype}`;
-    const path = `${APP_DATA_BASE}/sheets/${type_path}/${flow_name}.json`;
+    const { flow_name } = contents;
+    const path = `${APP_DATA_BASE}/sheets/${this.getSheetRelativePath(contents)}`;
     try {
       const data = await lastValueFrom(this.http.get(path));
       return data as T;
@@ -182,6 +213,43 @@ export class AppDataService extends SyncServiceBase {
       console.error("Failed to load sheet", flow_name);
       return { rows: [] } as T;
     }
+  }
+
+  /** Path of a flow's json file within the sheets folder */
+  private getSheetRelativePath(contents: FlowTypes.FlowTypeBase) {
+    const { flow_type, flow_subtype, flow_name } = contents;
+    let type_path = `${flow_type}`;
+    // Reactive template deployments (beta sync) keep flows flat within each flow_type folder
+    const useSubtypeFolder = !this.deploymentService?.config.useReactiveTemplates;
+    if (flow_subtype && useSubtypeFolder) type_path += `/${flow_subtype}`;
+    return `${type_path}/${flow_name}.json`;
+  }
+
+  /**
+   * Replace a contents entry in place, or add a new one where the sync would have listed it
+   * (sorted by file path), so that flows applied in contents order keep their precedence
+   */
+  private setContentsEntry(entry: FlowTypes.FlowTypeBase) {
+    const { flow_type, flow_name } = entry;
+    const entries = this.sheetContents[flow_type];
+    if (entries[flow_name]) {
+      entries[flow_name] = entry;
+      return;
+    }
+    const entryPath = this.getSheetRelativePath(entry);
+    const sorted: { [flow_name: string]: FlowTypes.FlowTypeBase } = {};
+    let inserted = false;
+    for (const [name, existing] of Object.entries(entries)) {
+      // skip data list aliases, which are re-added by `addDataListMappings`
+      if (name !== existing.flow_name) continue;
+      if (!inserted && this.getSheetRelativePath(existing) > entryPath) {
+        sorted[flow_name] = entry;
+        inserted = true;
+      }
+      sorted[name] = existing;
+    }
+    if (!inserted) sorted[flow_name] = entry;
+    this.sheetContents[flow_type] = sorted;
   }
 
   /** Include rowsHashmap field and aliased cache entry for datalists  */
@@ -199,9 +267,14 @@ export class AppDataService extends SyncServiceBase {
    * So include these aliases in the default list for faster lookup
    */
   private addDataListMappings() {
-    for (const dataList of Object.values(this.sheetContents.data_list)) {
+    const dataLists = this.sheetContents.data_list;
+    // Drop existing aliases first, as remote content packs can replace or rename them
+    for (const [name, dataList] of Object.entries(dataLists)) {
+      if (name !== dataList.flow_name) delete dataLists[name];
+    }
+    for (const dataList of Object.values(dataLists)) {
       if (dataList.data_list_name) {
-        this.sheetContents.data_list[dataList.data_list_name] = dataList;
+        dataLists[dataList.data_list_name] = dataList;
       }
     }
   }

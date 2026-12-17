@@ -5,4 +5,5 @@ export * from "./deployment.model";
 export * from "./fields";
 export * from "./flowTypes";
 export * from "./functions";
+export * from "./remote-content.model";
 export * from "./skin.model";

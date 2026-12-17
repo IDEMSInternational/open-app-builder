@@ -8,6 +8,7 @@ import { FlowTypes } from "../models";
 import { isObjectLiteral } from "packages/shared/src/utils/object-utils";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { SystemVariableService } from "src/app/shared/services/system-variable/system-variable.service";
+import { RemoteContentService } from "src/app/shared/services/remote-content/remote-content.service";
 
 @Injectable({ providedIn: "root" })
 /**
@@ -38,7 +39,8 @@ export class TemplateTranslateService extends AsyncServiceBase {
   constructor(
     private appDataService: AppDataService,
     private appConfigService: AppConfigService,
-    private systemVariableService: SystemVariableService
+    private systemVariableService: SystemVariableService,
+    private remoteContentService: RemoteContentService
   ) {
     super("Template Translate");
     this.registerInitFunction(this.init);
@@ -51,6 +53,8 @@ export class TemplateTranslateService extends AsyncServiceBase {
 
   private async init() {
     this.ensureSyncServicesReady([this.appDataService, this.appConfigService]);
+    // Remote content packs add translation strings, so must be applied before the first load
+    await this.remoteContentService.ready();
     this.subscribeToAppConfigChanges();
     const currentLanguage = this.systemVariableService.get("APP_LANGUAGE");
     if (currentLanguage) {
