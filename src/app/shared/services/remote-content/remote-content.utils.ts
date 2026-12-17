@@ -77,7 +77,7 @@ function isContentsEntryMap(entries: unknown) {
   );
 }
 
-function isPlainObject(value: unknown): value is Record<string, any> {
+export function isPlainObject(value: unknown): value is Record<string, any> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
