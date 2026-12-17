@@ -29,6 +29,7 @@ import {
   isRemoteContentBundle,
   isRemoteContentManifest,
   REMOTE_CONTENT_CHECK_INTERVAL_MS,
+  REMOTE_CONTENT_RETRY_INTERVAL_MS,
   REMOTE_CONTENT_DOWNLOAD_RETRY_BASE_DELAY_MS,
   REMOTE_CONTENT_DOWNLOAD_RETRY_LIMIT,
   REMOTE_CONTENT_STARTUP_TIMEOUT_MS,
@@ -111,7 +112,8 @@ export class RemoteContentService extends AsyncServiceBase {
 
   /**
    * Check every pack (or just the one named) for a new version, downloading and storing any found
-   * to apply on the next launch. Automatic checks run at most hourly; `force` skips that limit.
+   * to apply on the next launch. Automatic checks run at most hourly, or every 5 minutes after one
+   * that failed; `force` skips that limit.
    */
   public checkForUpdates(options: { force?: boolean; pack?: string } = {}) {
     return this.enqueue(() => this.runUpdateCheck(options)).catch((error) =>
@@ -281,12 +283,13 @@ export class RemoteContentService extends AsyncServiceBase {
         console.error(`[REMOTE CONTENT] Failed to update ${packName}`, error);
       }
     }
-    if (allChecked && !pack) {
+    if (!pack) {
       const { _app_builder_version, _content_version } = this.deploymentService.config;
       state.checked = {
         at: new Date().toISOString(),
         app_version: _app_builder_version,
         content_version: _content_version,
+        ...(!allChecked && { failed: true }),
       };
     }
     await this.storeState(state, obsolete);
@@ -301,7 +304,10 @@ export class RemoteContentService extends AsyncServiceBase {
     });
   }
 
-  /** Whether every pack was checked within the interval, by this app and content version */
+  /**
+   * Whether every pack was checked within the interval (shorter after a failed check), by this app
+   * and content version
+   */
   private checkedRecently({ checked }: IRemoteContentState) {
     const { _app_builder_version, _content_version } = this.deploymentService.config;
     if (
@@ -312,7 +318,10 @@ export class RemoteContentService extends AsyncServiceBase {
     }
     // A time in the future (e.g. a clock since corrected) or an invalid one doesn't count
     const elapsed = Date.now() - new Date(checked.at).getTime();
-    return elapsed >= 0 && elapsed < REMOTE_CONTENT_CHECK_INTERVAL_MS;
+    const interval = checked.failed
+      ? REMOTE_CONTENT_RETRY_INTERVAL_MS
+      : REMOTE_CONTENT_CHECK_INTERVAL_MS;
+    return elapsed >= 0 && elapsed < interval;
   }
 
   /**

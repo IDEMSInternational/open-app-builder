@@ -10,7 +10,7 @@ Remote content lets a deployment update some of its content without releasing a 
 ## How it works
 
 1. **Sync.** The sheets in a remote folder are built into the app as usual, so a new install always works offline. The sync also writes them as a content pack, to be uploaded to storage.
-2. **Check.** The app looks for a new version of each pack when it starts and when it is brought back to the foreground, at most once an hour after a check that succeeded. If a download fails, for example because the sheets file isn't uploaded yet, the app tries again the next time it starts or is brought back to the foreground. Checking and downloading happen in the background and never delay the app.
+2. **Check.** The app looks for a new version of each pack when it starts and when it is brought back to the foreground, at most once an hour. If a check fails, for example because the sheets file isn't uploaded yet, the app tries again the next time it starts or is brought back to the foreground at least 5 minutes later. Checking and downloading happen in the background and never delay the app.
 3. **Download.** A new version is downloaded, checked, and stored on the device. Nothing changes on screen yet.
 4. **Apply.** The next time the app starts, the stored version is used in place of the built-in sheets with the same names. Sheets that are new in the pack are added. Until then, the app keeps using the version it started with.
 

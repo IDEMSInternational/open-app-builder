@@ -20,8 +20,11 @@ export interface IRemoteContentState {
   packs: {
     [pack: string]: { active?: IStoredContentPackVersion; pending?: IStoredContentPackVersion };
   };
-  /** Last time every pack's manifest was checked, and the app and content version that checked */
-  checked?: { at: string; app_version: string; content_version: string };
+  /**
+   * Last time every pack's manifest was checked, and the app and content version that checked.
+   * `failed` if a pack could not be checked, which is retried sooner
+   */
+  checked?: { at: string; app_version: string; content_version: string; failed?: boolean };
 }
 
 /**

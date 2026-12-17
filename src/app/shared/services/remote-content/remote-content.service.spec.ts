@@ -464,7 +464,7 @@ describe("RemoteContentService", () => {
       expect(systemVariables.CONTENT_PACK_UPDATE_PENDING).toEqual("true");
     });
 
-    it("retries a bundle that does not match its published version, then leaves the check unrecorded", fakeAsync(() => {
+    it("retries a bundle that does not match its published version, then records a failed check", fakeAsync(() => {
       const { version, files } = publish(bundle("pack_1"));
       const bundlePath = `pack_1/pack_1.sheets.${version}.json`;
       files[bundlePath] = JSON.stringify(bundle("pack_1", "1.0.1"));
@@ -475,7 +475,9 @@ describe("RemoteContentService", () => {
       expect(provider.requests.filter(({ path }) => path === bundlePath).length).toEqual(3);
       expect(store.bundles).toEqual({});
       expect(store.state.packs.pack_1).toEqual({});
-      expect(store.state.checked).toBeUndefined();
+      expect(store.state.checked).toEqual(
+        checkedNow({ at: jasmine.any(String) as any, failed: true })
+      );
       expect(systemVariables.CONTENT_PACK_UPDATE_PENDING).toEqual("false");
     }));
 
@@ -578,6 +580,36 @@ describe("RemoteContentService", () => {
       await createService(store, config(), provider).ready();
       await settle();
       expect(provider.requests.length).toEqual(2);
+    });
+
+    it("checks again 5 minutes after a failed check", async () => {
+      const provider = new MockRemoteAssetProvider(publish(bundle("pack_1")).files);
+      const minutesAgo = (minutes: number) =>
+        new Date(Date.now() - minutes * 60 * 1000).toISOString();
+      const store = new MockRemoteContentStore({
+        packs: {},
+        checked: checkedNow({ at: minutesAgo(4), failed: true }),
+      });
+      const service = createService(store, config(), provider);
+      await service.ready();
+      await settle();
+      expect(provider.requests).toEqual([]);
+
+      store.state.checked.at = minutesAgo(6);
+      await service.checkForUpdates();
+      expect(provider.requests.length).toEqual(2);
+      expect(store.state.checked).toEqual(checkedNow({ at: jasmine.any(String) as any }));
+    });
+
+    it("downloads and stores nothing if the stored state can't be read", async () => {
+      const provider = new MockRemoteAssetProvider(publish(bundle("pack_1")).files);
+      const store = new MockRemoteContentStore({ packs: {} });
+      store.stateReadError = new Error("read failed");
+      spyOn(console, "error");
+      await createService(store, config(), provider).ready();
+      await settle();
+      expect(provider.requests).toEqual([]);
+      expect(store.operations).toEqual(["readState", "readState"]);
     });
 
     const earlyStops = { offline: false, "checked within the hour": true };

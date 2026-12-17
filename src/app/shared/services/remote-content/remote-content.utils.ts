@@ -16,6 +16,9 @@ export const REMOTE_CONTENT_STARTUP_TIMEOUT_MS = 5000;
 /** Minimum interval between automatic checks for new pack versions */
 export const REMOTE_CONTENT_CHECK_INTERVAL_MS = 1000 * 60 * 60; // 1 hour
 
+/** Minimum time between automatic update checks after one that failed */
+export const REMOTE_CONTENT_RETRY_INTERVAL_MS = 1000 * 60 * 5; // 5 minutes
+
 /** Retries for a manifest or bundle download, with backoff from the base delay */
 export const REMOTE_CONTENT_DOWNLOAD_RETRY_LIMIT = 2;
 export const REMOTE_CONTENT_DOWNLOAD_RETRY_BASE_DELAY_MS = 500;
