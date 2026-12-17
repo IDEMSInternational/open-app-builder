@@ -39,12 +39,16 @@ $highlighted-color: var(--module-list-item-color-highlighted, var(--ion-color-se
 
 // Default variant
 .container[data-variant~="default"] {
+  --image-min-width: 60px;
   width: 100%;
   border-radius: var(--ion-border-radius-secondary);
   padding: var(--small-padding);
   margin-bottom: 16px;
   display: flex;
   align-items: center;
+  @media (max-width: 340px) {
+    --image-min-width: 48px;
+  }
 
   .text-wrapper {
     display: flex;
@@ -52,18 +56,22 @@ $highlighted-color: var(--module-list-item-color-highlighted, var(--ion-color-se
     justify-content: space-between;
     width: 100%;
   }
+  // A long word in the title (e.g. at large text sizes) shrinks the image down to its smallest
+  // width, and then breaks, rather than pushing the title and icon out of the card
+  .module-image + .text-wrapper {
+    max-width: calc(100% - var(--image-min-width));
+  }
 
   .module-image {
     flex-shrink: 1;
     width: 96px;
     height: 96px;
-    min-width: 60px;
+    min-width: var(--image-min-width);
     display: flex;
     align-items: center;
     @media (max-width: 340px) {
       width: 72px;
       height: 72px;
-      min-width: 48px;
     }
     img {
       width: 100%;
@@ -71,6 +79,7 @@ $highlighted-color: var(--module-list-item-color-highlighted, var(--ion-color-se
   }
   .module-title {
     flex-shrink: 10;
+    min-width: 0;
     margin: 0 8px;
     margin-inline-end: auto;
     padding: 0 8px;
@@ -89,12 +98,12 @@ $highlighted-color: var(--module-list-item-color-highlighted, var(--ion-color-se
   }
 
   &[data-locked~="true"] {
+    --image-min-width: 36px;
     opacity: 0.5;
 
     .module-image {
       width: 60px;
       height: 60px;
-      min-width: 36px;
     }
   }
 }

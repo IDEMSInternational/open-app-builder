@@ -5,6 +5,8 @@
     display: flex;
     justify-content: space-around;
     padding: 8px;
+    // In the app footer, the bottom padding overlaps the safe area below rather than adding to it
+    padding-bottom: max(0px, 8px - var(--footer-safe-area-bottom, 0px));
     gap: 8px;
   }
   &[data-variant="inverted"] {
@@ -43,6 +45,8 @@
 }
 
 .label {
+  // Tab labels grow less than other text with the device text size, as in iOS tab bars
+  font-size: min(1rem, calc(var(--font-root) * 1.35px));
   width: 100%;
   text-align: center;
   padding: 0;

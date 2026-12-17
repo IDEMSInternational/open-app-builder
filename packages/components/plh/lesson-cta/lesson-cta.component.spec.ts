@@ -51,4 +51,43 @@ describe("LessonCtaComponent", () => {
     setParams({ badge_text: "" });
     expect(getBadgeText()).toBeNull();
   });
+
+  describe("pill at large text sizes", () => {
+    afterEach(() => {
+      document.documentElement.style.fontSize = "";
+    });
+
+    /** Sets the card width and the root font size, then waits for the resize observer */
+    async function layout(width: number, rootFontSize = 16) {
+      document.documentElement.style.fontSize = `${rootFontSize}px`;
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = "block";
+      host.style.width = `${width}px`;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
+
+    function isPill() {
+      const container = (fixture.nativeElement as HTMLElement).querySelector(
+        ".lesson-cta-container"
+      );
+      return container!.classList.contains("pill");
+    }
+
+    it("keeps the round button on a card wider than 280px at the default text size", async () => {
+      await layout(400);
+      expect(isPill()).toBeFalse();
+    });
+
+    it("makes the button a pill on a card narrower than 280px times the text scale", async () => {
+      await layout(400, 24);
+      expect(isPill()).toBeTrue();
+    });
+
+    it("limits the text scale to the largest supported (2)", async () => {
+      await layout(600, 48);
+      expect(isPill()).toBeFalse();
+      await layout(500, 48);
+      expect(isPill()).toBeTrue();
+    });
+  });
 });

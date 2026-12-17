@@ -3,6 +3,7 @@
   (click)="triggerActions('click')"
   [style.backgroundImage]="'url(' + (params().backgroundImageAsset | plhAsset) + ')'"
 >
+  <div #sizeProbe class="size-probe"></div>
   <div class="badge">
     @if (params().badgeText) {
       <p class="badge-text">{{ params().badgeText }}</p>
