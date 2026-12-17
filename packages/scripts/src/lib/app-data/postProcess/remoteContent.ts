@@ -41,7 +41,7 @@ export function buildRemoteContentPacks(options: IBuildOptions): IRemoteContentP
   for (const { name: pack, min_app_version } of sources) {
     const packFlows = flows
       .filter((flow) => flow._source?.name === pack)
-      .sort((a, b) => (flowKey(a) < flowKey(b) ? -1 : 1));
+      .sort((a, b) => compareStrings(flowKey(a), flowKey(b)));
     const unsupported = packFlows.filter(
       (flow) => !REMOTE_CONTENT_FLOW_TYPES.includes(flow.flow_type)
     );
@@ -120,6 +120,11 @@ export function writeRemoteContentPacks(outputFolder: string, packs: IRemoteCont
 
 function flowKey({ flow_type, flow_name }: FlowTypes.FlowTypeBase) {
   return `${flow_type}/${flow_name}`;
+}
+
+/** Plain `<` order, which unlike `localeCompare` doesn't depend on the machine's locale */
+function compareStrings(a: string, b: string) {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /**
