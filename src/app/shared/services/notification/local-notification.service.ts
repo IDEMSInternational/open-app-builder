@@ -219,7 +219,9 @@ export class LocalNotificationService extends AsyncServiceBase {
     }
     const toSchedule = this.pendingNotifications$.value;
     if (isNonEmptyArray(toSchedule)) {
-      await this.api.schedule({ notifications: toSchedule });
+      // db records saved before inexact alarms were the default may still want an exact alarm
+      const inexact = toSchedule.map((n) => ({ ...n, isExactNotification: false }));
+      await this.api.schedule({ notifications: inexact });
     }
   }
 
@@ -421,6 +423,8 @@ export class LocalNotificationService extends AsyncServiceBase {
     }
     // let Android deliver while the device is idle, not only once it next wakes
     notification.schedule = { ...notification.schedule, allowWhileIdle: true };
+    // inexact alarm, so Android 12+ doesn't open the "Alarms & reminders" settings screen
+    notification.isExactNotification = false;
     // Capacitor notifications use a random integer as id, however we also want to retain the id of the
     // row used to trigger the notification to avoid duplicates. Ideally this _row_id should be the primary
     // key, however swapping the columns would require additional db migration so just retaining both for now

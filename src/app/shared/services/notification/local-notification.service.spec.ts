@@ -243,7 +243,7 @@ describe("LocalNotificationService", () => {
 
       expect(cancelSpy).toHaveBeenCalledOnceWith({ notifications: [pendingCampaignNotification] });
       expect(scheduleSpy).toHaveBeenCalledOnceWith({
-        notifications: [pendingCampaignNotification],
+        notifications: [{ ...pendingCampaignNotification, isExactNotification: false }],
       });
     });
 
@@ -384,6 +384,18 @@ describe("LocalNotificationService", () => {
       expect(notification.schedule.allowWhileIdle).toBeTrue();
     });
 
+    it("should ask for an inexact alarm, so Android doesn't open alarm settings", async () => {
+      const notification = {
+        ...campaignNotification,
+        schedule: { at: new Date(Date.now() + 60000) },
+        isExactNotification: true,
+      } as ILocalNotification;
+
+      await service.scheduleNotification(notification, "row_1");
+
+      expect(notification.isExactNotification).toBeFalse();
+    });
+
     it("should allow delivery while idle for notifications sent immediately", async () => {
       // e.g. "Send Now" on the notifications debug page
       const scheduleSpy = spyOn(api, "schedule").and.resolveTo({ notifications: [] });
@@ -396,6 +408,7 @@ describe("LocalNotificationService", () => {
 
       const [{ notifications }] = scheduleSpy.calls.mostRecent().args;
       expect(notifications[0].schedule).toEqual(jasmine.objectContaining({ allowWhileIdle: true }));
+      expect(notifications[0].isExactNotification).toBeFalse();
     });
   });
 
