@@ -144,6 +144,8 @@ export class NotificationService {
       body: text,
       // let Android deliver while the device is idle, not only once it next wakes
       schedule: { at: new Date(schedule_at), allowWhileIdle: true },
+      // inexact alarm, so Android 12+ doesn't open the "Alarms & reminders" settings screen
+      isExactNotification: false,
       // replace string id with randomly generated integer and store original id in extra
       id: internalId,
       extra: { id, source: NOTIFICATION_SOURCE_ACTION },

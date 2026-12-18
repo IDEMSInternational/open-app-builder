@@ -568,6 +568,7 @@ describe("NotificationService", () => {
             title: "Test Title",
             body: "Test Text",
             schedule: { at: jasmine.any(Date), allowWhileIdle: true },
+            isExactNotification: false,
             id: jasmine.any(Number),
             extra: { id: "test-notification", source: "action" },
           }),
