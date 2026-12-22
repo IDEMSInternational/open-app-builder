@@ -77,6 +77,15 @@ Docs: `documentation/docs/developers/` (quickstart, `deployments.md`, `workflows
   `text-size.default-rem(2)` (`src/theme/_text-size.scss`). A long word in a flex row overflows unless the
   text has `min-width: 0` (display groups set it for text, title and display group children). Check large
   text on both platforms. (verified 2026-12-02: MX pop-ups and activity header, PR #3818 review)
+- **A layout that should change at large text sizes can't detect them with `em`/`rem` alone.** Android's
+  WebView text zoom leaves `em`/`rem` lengths at 1x, but `getComputedStyle(document.documentElement).fontSize`
+  reports the zoomed size (32px at 200%), and on iOS it follows Dynamic Type. So compare it with `--font-root`
+  in the component, capped at `--text-scale-max`. `ch`/`lh` do follow the zoom, but Chromium doesn't
+  re-evaluate a `ch` container query when a web font finishes loading, so the result depends on load timing.
+  To re-check on resize, put a `ResizeObserver` on a hidden probe (e.g. `1lh` high, so it also fires when the
+  text size changes): observing the element whose size the class changes throws "ResizeObserver loop
+  completed with undelivered notifications". (verified 2026-12-16: Pixel 9 API 36, `plh_lesson_cta` pill,
+  PR #3895)
 - **Markdown inserted with `[innerHTML]="… | markdown"` can't be styled from the component's SCSS**
   (emulated encapsulation), so the global `p` margin from `src/theme/_typography.scss` applies. For short
   labels inside a component, interpolate plain text (`{{ params().title }}`) as `plh_progress_bar` does,
@@ -86,6 +95,15 @@ Docs: `documentation/docs/developers/` (quickstart, `deployments.md`, `workflows
   `.ion-page-hidden { display: none }`, and `display: none` cancels CSS animations, so they restart on
   return. To play only on a real change, the component has to track that itself. (verified 2026-11-05:
   plh_progress_summary, footer navigation then back)
+- **A built-in JS method newer than Chrome 89 fails on older Android phones unless it is polyfilled.**
+  `.browserslistrc` and `WebViewChecker.java` let WebView 89 and later run the app (below 89 it is blocked
+  with an update prompt), which includes any Android 7+ phone whose WebView or Chrome stopped updating in
+  2021. Angular lowers only syntax for those targets, not built-in methods, and `tsconfig.json` (`lib:
+  ES2022`) accepts methods such as `Array.prototype.at` (Chrome 92) and `Object.hasOwn` (93), which then throw
+  `… is not a function`. Check `src/polyfills.ts` and add a `core-js/es/…` import for anything missing, or use
+  an older equivalent. To audit a build, list the `core-js-compat/data.json` entries whose `chrome` is above
+  89 and search `www/*.js` for each name; feature-detected uses are fine. (found 2026-12-22: `.at()` in
+  `TemplateLifecycleService` `front`, plh_kids_teens_my GlitchTip on WebView 90)
 - **A new deployment content repo can't sync until an org admin shares the org secrets with it.** In
   ParentingForLifelongHealth, `GDRIVE_CREDENTIALS`, `GDRIVE_TOKEN`, `PAT` and `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`
   are org secrets shared with selected repos only (others, e.g. App Store / iOS certs, reach every repo). Check
