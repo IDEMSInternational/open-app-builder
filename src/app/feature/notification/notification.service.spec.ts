@@ -1,5 +1,5 @@
 import { TestBed } from "@angular/core/testing";
-import { PermissionState } from "@capacitor/core";
+import { Capacitor, PermissionState } from "@capacitor/core";
 import {
   CancelOptions,
   LocalNotifications,
@@ -33,6 +33,9 @@ export class MockCapacitorLocalNotifications implements Partial<LocalNotificatio
   }
   async requestPermissions() {
     return { display: "granted" as PermissionState };
+  }
+  async checkExactNotificationSetting() {
+    return { exact_alarm: "granted" as PermissionState };
   }
   async schedule(options: ScheduleOptions) {
     return { notifications: [] };
@@ -573,6 +576,40 @@ describe("NotificationService", () => {
             extra: { id: "test-notification", source: "action" },
           }),
         ],
+      });
+    });
+  });
+
+  describe("exact alarms", () => {
+    it("should not check exact alarm permission off Android", async () => {
+      const checkSpy = spyOn(service["api"], "checkExactNotificationSetting");
+
+      expect(await service.canScheduleExactAlarms()).toBeFalse();
+      expect(checkSpy).not.toHaveBeenCalled();
+    });
+
+    describe("on Android", () => {
+      beforeEach(() => {
+        spyOn(Capacitor, "getPlatform").and.returnValue("android");
+      });
+
+      it("should ask for an exact alarm when Android allows it", async () => {
+        await service.scheduleNotification(validNotification);
+
+        const [{ notifications }] = scheduleSpy.calls.mostRecent().args;
+        expect(notifications[0].isExactNotification).toBeTrue();
+      });
+
+      it("should ask for an inexact alarm without exact alarm permission", async () => {
+        // asking for an exact alarm would open the "Alarms & reminders" settings screen
+        spyOn(service["api"], "checkExactNotificationSetting").and.resolveTo({
+          exact_alarm: "denied",
+        });
+
+        await service.scheduleNotification(validNotification);
+
+        const [{ notifications }] = scheduleSpy.calls.mostRecent().args;
+        expect(notifications[0].isExactNotification).toBeFalse();
       });
     });
   });

@@ -219,10 +219,16 @@ export class LocalNotificationService extends AsyncServiceBase {
     }
     const toSchedule = this.pendingNotifications$.value;
     if (isNonEmptyArray(toSchedule)) {
-      // db records saved before inexact alarms were the default may still want an exact alarm
-      const inexact = toSchedule.map((n) => ({ ...n, isExactNotification: false }));
-      await this.api.schedule({ notifications: inexact });
+      await this.scheduleOnDevice(toSchedule);
     }
+  }
+
+  /** Book notifications on the device, with exact alarms only where Android allows them */
+  private async scheduleOnDevice(notifications: ILocalNotification[]) {
+    const isExactNotification = await this.notificationService.canScheduleExactAlarms();
+    await this.api.schedule({
+      notifications: notifications.map((n) => ({ ...n, isExactNotification })),
+    });
   }
 
   /**
@@ -423,8 +429,6 @@ export class LocalNotificationService extends AsyncServiceBase {
     }
     // let Android deliver while the device is idle, not only once it next wakes
     notification.schedule = { ...notification.schedule, allowWhileIdle: true };
-    // inexact alarm, so Android 12+ doesn't open the "Alarms & reminders" settings screen
-    notification.isExactNotification = false;
     // Capacitor notifications use a random integer as id, however we also want to retain the id of the
     // row used to trigger the notification to avoid duplicates. Ideally this _row_id should be the primary
     // key, however swapping the columns would require additional db migration so just retaining both for now
@@ -488,7 +492,7 @@ export class LocalNotificationService extends AsyncServiceBase {
     const { immediateNotification, rowId } = createTestCopy(notification, notificationDeliveryTime);
     await this.scheduleNotification(immediateNotification, rowId);
     // ensure api notification scheduled immediately
-    await this.api.schedule({ notifications: [immediateNotification] });
+    await this.scheduleOnDevice([immediateNotification]);
     if (Capacitor.isNativePlatform() && forceBackground) {
       // Ideally we want to minimise the app to see response when app is in background,
       // although the method appears inconsistent. Alternative minimiseApp proposed:

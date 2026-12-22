@@ -73,6 +73,17 @@ export class NotificationService {
     return this.permissionStatus();
   }
 
+  /**
+   * Whether Android lets the app schedule exact alarms (always below Android 12). Only ask for an
+   * exact alarm when it does: asking without it opens the "Alarms & reminders" settings screen.
+   * False on other platforms, which ignore the setting
+   */
+  public async canScheduleExactAlarms() {
+    if (Capacitor.getPlatform() !== "android") return false;
+    const { exact_alarm } = await this.api.checkExactNotificationSetting();
+    return exact_alarm === "granted";
+  }
+
   public async scheduleNotification(notification: INotification) {
     const { valid, msg } = await this.validateNotification(notification);
     if (!valid) {
@@ -91,6 +102,7 @@ export class NotificationService {
 
     const internalNotification = this.generateInternalNotification(notification);
     try {
+      internalNotification.isExactNotification = await this.canScheduleExactAlarms();
       // Res typically only returns array of ids, so not useful to keep
       await this.api.schedule({ notifications: [internalNotification] });
 
@@ -144,8 +156,6 @@ export class NotificationService {
       body: text,
       // let Android deliver while the device is idle, not only once it next wakes
       schedule: { at: new Date(schedule_at), allowWhileIdle: true },
-      // inexact alarm, so Android 12+ doesn't open the "Alarms & reminders" settings screen
-      isExactNotification: false,
       // replace string id with randomly generated integer and store original id in extra
       id: internalId,
       extra: { id, source: NOTIFICATION_SOURCE_ACTION },
