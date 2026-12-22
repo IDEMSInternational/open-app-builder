@@ -20,6 +20,9 @@
 
 /** Add support for String.prototype.matchAll in older browsers */
 import "core-js/es/string/match-all";
+/** ES2022 methods missing before Chrome 92 (Array.prototype.at) and 93 (Object.hasOwn) */
+import "core-js/es/array/at";
+import "core-js/es/object/has-own";
 
 // Add support for calls to 'global' (rxdb devmode plugin)
 (window as any)["global"] = window;
