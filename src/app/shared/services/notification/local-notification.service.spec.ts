@@ -60,13 +60,22 @@ describe("LocalNotificationService", () => {
   let getDBNotificationsSpy: jasmine.Spy;
   /** Notification permission status, as tracked by the NotificationService */
   let permissionStatus: ReturnType<typeof signal<PermissionState | undefined>>;
+  /** Whether Android allows exact alarms, as checked by the NotificationService */
+  let canScheduleExactAlarmsSpy: jasmine.Spy;
 
   beforeEach(() => {
     permissionStatus = signal<PermissionState | undefined>(undefined);
+    canScheduleExactAlarmsSpy = jasmine.createSpy("canScheduleExactAlarms").and.resolveTo(false);
     TestBed.configureTestingModule({
       providers: [
         { provide: AppConfigService, useValue: new MockAppConfigService() },
-        { provide: NotificationService, useValue: { status: permissionStatus.asReadonly() } },
+        {
+          provide: NotificationService,
+          useValue: {
+            status: permissionStatus.asReadonly(),
+            canScheduleExactAlarms: canScheduleExactAlarmsSpy,
+          },
+        },
       ],
     });
     service = TestBed.inject(LocalNotificationService);
@@ -243,7 +252,23 @@ describe("LocalNotificationService", () => {
 
       expect(cancelSpy).toHaveBeenCalledOnceWith({ notifications: [pendingCampaignNotification] });
       expect(scheduleSpy).toHaveBeenCalledOnceWith({
-        notifications: [pendingCampaignNotification],
+        notifications: [{ ...pendingCampaignNotification, isExactNotification: false }],
+      });
+    });
+
+    it("should ask for exact alarms where Android allows them", async () => {
+      canScheduleExactAlarmsSpy.and.resolveTo(true);
+      const pendingCampaignNotification = {
+        ...campaignNotification,
+        schedule: { at: new Date(Date.now() + 60000) },
+      } as ILocalNotification;
+      service.pendingNotifications$.next([pendingCampaignNotification]);
+      const scheduleSpy = spyOn(api, "schedule").and.resolveTo({ notifications: [] });
+
+      await service["setApiNotifications"]();
+
+      expect(scheduleSpy).toHaveBeenCalledOnceWith({
+        notifications: [{ ...pendingCampaignNotification, isExactNotification: true }],
       });
     });
 
@@ -396,6 +421,20 @@ describe("LocalNotificationService", () => {
 
       const [{ notifications }] = scheduleSpy.calls.mostRecent().args;
       expect(notifications[0].schedule).toEqual(jasmine.objectContaining({ allowWhileIdle: true }));
+    });
+
+    it("should ask for exact alarms for notifications sent immediately, where allowed", async () => {
+      canScheduleExactAlarmsSpy.and.resolveTo(true);
+      const scheduleSpy = spyOn(api, "schedule").and.resolveTo({ notifications: [] });
+      const notification = {
+        ...campaignNotification,
+        schedule: { at: new Date(Date.now() + 60000) },
+      } as ILocalNotification;
+
+      await service.scheduleImmediateNotification(notification, 4);
+
+      const [{ notifications }] = scheduleSpy.calls.mostRecent().args;
+      expect(notifications[0].isExactNotification).toBeTrue();
     });
   });
 

@@ -219,8 +219,16 @@ export class LocalNotificationService extends AsyncServiceBase {
     }
     const toSchedule = this.pendingNotifications$.value;
     if (isNonEmptyArray(toSchedule)) {
-      await this.api.schedule({ notifications: toSchedule });
+      await this.scheduleOnDevice(toSchedule);
     }
+  }
+
+  /** Book notifications on the device, with exact alarms only where Android allows them */
+  private async scheduleOnDevice(notifications: ILocalNotification[]) {
+    const isExactNotification = await this.notificationService.canScheduleExactAlarms();
+    await this.api.schedule({
+      notifications: notifications.map((n) => ({ ...n, isExactNotification })),
+    });
   }
 
   /**
@@ -484,7 +492,7 @@ export class LocalNotificationService extends AsyncServiceBase {
     const { immediateNotification, rowId } = createTestCopy(notification, notificationDeliveryTime);
     await this.scheduleNotification(immediateNotification, rowId);
     // ensure api notification scheduled immediately
-    await this.api.schedule({ notifications: [immediateNotification] });
+    await this.scheduleOnDevice([immediateNotification]);
     if (Capacitor.isNativePlatform() && forceBackground) {
       // Ideally we want to minimise the app to see response when app is in background,
       // although the method appears inconsistent. Alternative minimiseApp proposed:
