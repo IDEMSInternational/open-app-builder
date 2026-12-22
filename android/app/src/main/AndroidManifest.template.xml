@@ -58,9 +58,9 @@
 
 
     <!-- Requested permissions, required in the app -->
-    <!-- Camera, Photos, input file -->
-    <!-- <uses-permission android:required="false" android:name="android.permission.READ_EXTERNAL_STORAGE"/> -->
-    <!-- <uses-permission android:required="false" android:name="android.permission.WRITE_EXTERNAL_STORAGE" /> -->
+    <!-- save_to_device writes to the public Documents folder, which needs these on Android 10 and below -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 
     <!-- Navigator.getUserMedia -->
     <!-- Video -->

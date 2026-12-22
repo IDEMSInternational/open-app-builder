@@ -93,7 +93,7 @@ export class FileManagerService extends SyncServiceBase {
       const blob = await response.blob();
       const fileName = options.filename || basenameFromExternalUrl(url) || "download";
       if (Capacitor.isNativePlatform()) {
-        const { localFilepath } = await this.saveFile({
+        const { localFilepath } = await this.saveFileForUser({
           data: blob,
           targetPath: fileName,
           directory: "Documents",
@@ -133,7 +133,7 @@ export class FileManagerService extends SyncServiceBase {
     const blob = (await this.templateAssetService.fetchAsset(relativePath, "blob")) as Blob;
     try {
       if (Capacitor.isNativePlatform()) {
-        const { localFilepath } = await this.saveFile({
+        const { localFilepath } = await this.saveFileForUser({
           data: blob,
           targetPath: relativePath,
           directory,
@@ -146,6 +146,20 @@ export class FileManagerService extends SyncServiceBase {
       }
     } catch (err) {
       this.errorHandler.handleError(err);
+    }
+  }
+
+  /**
+   * Save a file the user can open. Saving to Documents needs a storage permission on Android 10 and
+   * below, which the user may deny: the file is then saved to Cache, so it can still be opened.
+   */
+  private async saveFileForUser(options: Parameters<FileManagerService["saveFile"]>[0]) {
+    try {
+      return await this.saveFile(options);
+    } catch (error) {
+      if (options.directory !== "Documents") throw error;
+      console.warn("[FILE MANAGER] Could not save to Documents, saving to Cache instead", error);
+      return this.saveFile({ ...options, directory: "Cache" });
     }
   }
 
@@ -192,7 +206,7 @@ export class FileManagerService extends SyncServiceBase {
     const { data, targetPath, directory = "Data", subdirectory = "" } = options;
     const path = (subdirectory ? subdirectory + "/" : "") + `${this.cacheName}/${targetPath}`;
     // Docs for write_blob are here: https://github.com/diachedelic/capacitor-blob-writer#readme
-    const localFilepath = await write_blob({
+    await write_blob({
       directory: Directory[directory],
       path,
       blob: data,
@@ -201,6 +215,11 @@ export class FileManagerService extends SyncServiceBase {
       on_fallback(error) {
         console.error(error);
       },
+    });
+    // write_blob returns no uri when it falls back to writing via Filesystem
+    const { uri: localFilepath } = await Filesystem.getUri({
+      directory: Directory[directory],
+      path,
     });
     return { localFilepath, src: Capacitor.convertFileSrc(localFilepath) };
   }
