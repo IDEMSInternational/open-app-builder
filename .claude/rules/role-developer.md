@@ -95,6 +95,15 @@ Docs: `documentation/docs/developers/` (quickstart, `deployments.md`, `workflows
   `.ion-page-hidden { display: none }`, and `display: none` cancels CSS animations, so they restart on
   return. To play only on a real change, the component has to track that itself. (verified 2026-11-05:
   plh_progress_summary, footer navigation then back)
+- **A built-in JS method newer than Chrome 89 fails on older Android phones unless it is polyfilled.**
+  `.browserslistrc` and `WebViewChecker.java` let WebView 89 and later run the app (below 89 it is blocked
+  with an update prompt), which includes any Android 7+ phone whose WebView or Chrome stopped updating in
+  2021. Angular lowers only syntax for those targets, not built-in methods, and `tsconfig.json` (`lib:
+  ES2022`) accepts methods such as `Array.prototype.at` (Chrome 92) and `Object.hasOwn` (93), which then throw
+  `… is not a function`. Check `src/polyfills.ts` and add a `core-js/es/…` import for anything missing, or use
+  an older equivalent. To audit a build, list the `core-js-compat/data.json` entries whose `chrome` is above
+  89 and search `www/*.js` for each name; feature-detected uses are fine. (found 2026-12-22: `.at()` in
+  `TemplateLifecycleService` `front`, plh_kids_teens_my GlitchTip on WebView 90)
 - **A new deployment content repo can't sync until an org admin shares the org secrets with it.** In
   ParentingForLifelongHealth, `GDRIVE_CREDENTIALS`, `GDRIVE_TOKEN`, `PAT` and `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`
   are org secrets shared with selected repos only (others, e.g. App Store / iOS certs, reach every repo). Check
