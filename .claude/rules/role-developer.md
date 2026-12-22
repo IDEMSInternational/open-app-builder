@@ -96,3 +96,11 @@ Docs: `documentation/docs/developers/` (quickstart, `deployments.md`, `workflows
   only runs on `pull_request` into `master`, so a PR based on another feature branch shows just the label
   checks. Run `yarn test:unit` and `yarn test:workspaces` locally for each stacked branch; CI runs once the
   PR is retargeted to `master`. (found 2026-12-08: #3878/#3879 stacked on #3877)
+- **Android release builds are shrunk with R8, so a native plugin can break in release builds only.** Google
+  Play requires ≥25% obfuscation, optimisation and shrinking for apps with over 10 MB of DEX code, so
+  `android/app/build.template.gradle` sets `minifyEnabled true` with `proguard-android-optimize.txt`. A plugin
+  that uses reflection without its own keep rules, or refers to an SDK the app doesn't include (R8 stops with
+  "Missing classes"; add `-dontwarn` to `android/app/proguard-rules.pro`), only fails in `bundleRelease` /
+  `assembleRelease`, and CI doesn't build Android on PRs. Test new plugins with `./gradlew :app:assembleRelease`
+  signed with the debug keystore (`-Pandroid.injected.signing.*`). Play's percentages come from
+  `BUNDLE-METADATA/com.android.tools/r8.json` in the bundle. (verified 2026-12-22: debug deployment, #3906)
