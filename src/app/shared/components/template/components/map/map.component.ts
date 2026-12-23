@@ -47,8 +47,9 @@ const AuthorSchema = defineAuthorParameterSchema((coerce) => ({
   max_fit_zoom: coerce.number(18),
   /**
    * Column written with the area of each saved polygon, e.g. `superficie_measuree`.
-   * Left empty, no area is stored. The column must already exist in the data list sheet,
-   * holding a number, or it is dropped (schema comes from the sheet's first row)
+   * Left empty, no area is stored. The value is stored whether or not the column is in the
+   * data list's inferred schema (that comes from the sheet's first row), but only a column in
+   * the schema can be queried or filtered on
    */
   area_field_name: coerce.string(""),
   /** Unit of `area_field_name` and of the area shown while drawing */
