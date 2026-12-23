@@ -1,3 +1,6 @@
+import Polygon from "ol/geom/Polygon";
+import { getArea } from "ol/sphere";
+
 /** Max decimal places kept (matches `coordinatePrecision` passed to the TerraDraw adapter) */
 export const MAP_COORDINATE_PRECISION = 9;
 
@@ -73,4 +76,29 @@ function isSamePoint(a: LonLat | undefined, b: LonLat) {
 
 function isObjectLiteral(value: unknown): value is Record<string, any> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Units the polygon area can be reported in */
+export type MapAreaUnit = "m2" | "ha";
+
+/** Square metres per unit, and the decimal places worth keeping for it */
+const AREA_UNITS: Record<MapAreaUnit, { squareMetres: number; precision: number }> = {
+  m2: { squareMetres: 1, precision: 0 },
+  ha: { squareMetres: 10000, precision: 2 },
+};
+
+/**
+ * Geodesic area of a stored geometry, in the given unit, rounded as that unit warrants
+ * (whole square metres, or hectares to 2 decimal places).
+ * Accepts the same values as `toMapPolygon`, so it measures both drawn polygons and
+ * recorded traces. Returns null if the value cannot be read as a polygon.
+ */
+export function polygonArea(value: unknown, unit: MapAreaUnit = "m2"): number | null {
+  const polygon = toMapPolygon(value);
+  if (!polygon) return null;
+  // coordinates are lon/lat, so the projection must be given: ol assumes Web Mercator otherwise
+  const squareMetres = getArea(new Polygon(polygon.coordinates), { projection: "EPSG:4326" });
+  const { squareMetres: perUnit, precision } = AREA_UNITS[unit] ?? AREA_UNITS.m2;
+  const factor = 10 ** precision;
+  return Math.round((squareMetres / perUnit) * factor) / factor;
 }

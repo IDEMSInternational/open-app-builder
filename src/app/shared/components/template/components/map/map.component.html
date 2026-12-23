@@ -41,4 +41,8 @@
       </button>
     }
   </div>
+
+  @if (params().editable && area() !== null) {
+    <div class="map-area" role="status" aria-live="polite">{{ area() }} {{ areaUnitLabel() }}</div>
+  }
 </div>
