@@ -1,0 +1,23 @@
+<button
+  type="button"
+  class="round-button ion-activatable"
+  [attr.data-variant]="params.variant.value()"
+  [attr.data-has-text]="value() ? true : null"
+  [attr.data-test]="name()"
+  [disabled]="params.disabled.value()"
+  (click)="onClick($event)"
+>
+  @if (params.iconAsset.value()) {
+    @if (isIconName()) {
+      <ion-icon aria-hidden="true" [name]="params.iconAsset.value()"></ion-icon>
+    } @else {
+      <ion-icon aria-hidden="true" [src]="params.iconAsset.value() | translatedAsset"></ion-icon>
+    }
+  }
+  @if (value()) {
+    <span class="text">{{ value() }}</span>
+  }
+  @if (showRipple) {
+    <ion-ripple-effect type="unbounded"></ion-ripple-effect>
+  }
+</button>

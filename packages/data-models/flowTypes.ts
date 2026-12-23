@@ -56,10 +56,30 @@ export namespace FlowTypes {
     _source?: {
       /** Name of input source, e.g. folder name */
       name?: string;
-      /** Nested path to flow data, e.g. sheet path */
+      /**
+       * Nested path to flow data, e.g. sheet path. Set by the beta import to the path of the
+       * flow json relative to the external deployment sheets folder, e.g. `google_drive/core/home.json`
+       */
       path?: string;
       /** Remote url of source */
       url?: string;
+      /**
+       * Set by the beta import: `fixed` when synced from the deployment google drive folders,
+       * `transient` otherwise
+       */
+      type?: "fixed" | "transient";
+    };
+    /**
+     * Errors, warnings and references to other flows found when the flow was processed by the
+     * beta import, shown on the `/debug` page. Omitted if there are none (see `FlowDebugLog`)
+     */
+    _debug?: {
+      errors?: string[];
+      warnings?: string[];
+      /** Names of templates nested in a template (`template` and `begin_template` rows) */
+      nested_templates?: string[];
+      /** Templates navigated to: `nav` and `begin_nav` rows, and `go_to` actions */
+      navigation?: string[];
     };
     process_on_start?: number; // priority order to process template variable setters on startup
   }
@@ -206,6 +226,10 @@ export namespace FlowTypes {
       day_of_week?: 1 | 2 | 3 | 4 | 5 | 6 | 7;
       /** maximum of notifications to schedule at a given time for the campaign*/
       batch_size?: number;
+      /** days between repeats, counted from `start_date` (or the next scheduled time) */
+      repeat_every_days?: number;
+      /** number of notifications to schedule, including the first */
+      repeat_count?: number;
     };
     /** computed list of campaign rows merged into campaign */
     _campaign_rows?: Campaign_listRow[];
@@ -429,6 +453,7 @@ export namespace FlowTypes {
     | "completed"
     | "data_changed"
     | "info_click"
+    | "nav_enter" // page, nav-stack or fullscreen pop-up template comes to the front (first visit, return, or pop-up/nav stack above it closing)
     | "nav_resume" // return to template after navigation or popup close;
     | "notification_interacted"
     | "notification_received"
@@ -452,6 +477,7 @@ export namespace FlowTypes {
     "audio_end",
     "audio_play",
     "auth",
+    "campaign",
     "changed",
     "copy",
     "emit",
@@ -503,6 +529,7 @@ export namespace FlowTypes {
     action_id: (typeof ACTION_ID_LIST)[number];
     args: any[]; // should be boolean | string, but breaks type-checking for templates;
     rawArgs?: any; // original args before evaluation
+    namespace?: string; // optional namespace for the action
     params?: ParamsType; // additional params also used by args (does not require position argument)
     // TODO - CC 2022-04-29 - ideally args should be included as part of params
     _triggeredBy?: TemplateRow; // tracking the component that triggered the action for logging;

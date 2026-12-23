@@ -1,11 +1,14 @@
 @use "src/theme/mixins";
 
 $navigation-bar-height: var(--navigation-bar-height);
+// In the app footer, the bottom padding overlaps the safe area below rather than adding to it
+$safe-area-overlap: min(var(--tiny-padding), var(--footer-safe-area-bottom, 0px));
 
 .navigation-bar-wrapper {
   .nav-items {
-    height: $navigation-bar-height;
+    height: calc($navigation-bar-height - $safe-area-overlap);
     padding: var(--tiny-padding);
+    padding-bottom: calc(var(--tiny-padding) - $safe-area-overlap);
     @include mixins.flex-space-between;
     max-width: var(--content-max-width);
     margin: 0 auto;

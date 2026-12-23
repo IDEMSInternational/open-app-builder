@@ -27,8 +27,6 @@
           font-size-text-small: 1rem,
           font-size-text-medium: 1.25rem,
           font-size-text-large: 1.5rem,
-          font-size-text-title: 1.75rem,
-          font-size-text-extra-large: 2rem,
 
           icon-size-small: 0.875rem,
           icon-size-medium: 1.5rem,
@@ -73,6 +71,7 @@
             ),
           popup-completion-close-button-border-color: var(--color-secondary-blue-80),
           popup-completion-close-button-color: var(--color-secondary-blue-50),
+          popup-completion-text-color: var(--color-surface-white),
           radio-group-background-selected: var(--color-accent-orange-80),
           radio-group-border-selected: 2px solid #ff6f3a,
           radio-group-border-selected-triangle: 2px solid var(--color-secondary-blue-60),

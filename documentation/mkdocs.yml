@@ -15,6 +15,8 @@ nav:
   - Intro: index.md
   - Authors:
       - authors/quickstart.md
+      - authors/navigation-triggers.md
+      - authors/scroll.md
       - authors/notifications.md
       - authors/feedback.md
       - authors/actions.md
@@ -25,6 +27,7 @@ nav:
           - authors/advanced/data-generators.md
           - authors/advanced/overrides.md
       - authors/local-sheets.md
+      - authors/beta.md
   - Contributors:
       - contributors/documentation/running-server.md
       - contributors/documentation/authoring.md
@@ -36,6 +39,7 @@ nav:
       - developers/deployments.md
       - developers/server-development.md
       - developers/device-testing.md
+      - developers/maestro.md
       - developers/native-assets.md
       - developers/in-app-updates.md
       - developers/error-logs.md
@@ -50,6 +54,7 @@ nav:
       - components/html.md
       - components/latex.md
       - components/pdf.md
+      - components/plh_progress_summary.md
       - components/radio_group.md
       - components/round_button.md
       - components/slider.md
@@ -57,6 +62,7 @@ nav:
       - components/text.md
       - components/timer.md
       - components/video.md
+      - components/youtube.md
   - System Architecture:
       - system/diagrams.md        
       - system/technologies.md

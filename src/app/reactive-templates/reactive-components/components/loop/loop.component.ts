@@ -5,6 +5,7 @@ import {
   EnvironmentInjector,
   forwardRef,
   inject,
+  Injector,
   OnDestroy,
 } from "@angular/core";
 import { defineParameters, Parameter } from "../../parameters";
@@ -38,6 +39,7 @@ export class LoopComponent
   public index = this.params.index.value;
   public hasCustomIndex = computed(() => this.params.index.value() !== null);
   private injector = inject(EnvironmentInjector);
+  private elementInjector = inject(Injector);
 
   constructor() {
     super();
@@ -82,6 +84,7 @@ export class LoopComponent
         const componentRef = createReactiveComponentRef(
           componentType,
           this.injector,
+          this.elementInjector,
           row,
           this.getName(item, index)
         );
@@ -108,13 +111,13 @@ export class LoopComponent
   protected override async storeValue(): Promise<void> {
     await super.storeValue();
     const prefix = `${this.name()}.`;
-    this.rowRegistry
-      .getAllNames()
-      .filter((name) => name.startsWith(prefix))
-      .forEach((name) => {
-        const row = this.rowRegistry.get(name);
-        row.setExpression(row.row().value);
-      });
+
+    await Promise.all(
+      this.rowRegistry
+        .getAllNames()
+        .filter((name) => name.startsWith(prefix))
+        .map((name) => this.rowRegistry.get(name).evaluate())
+    );
   }
 
   public ngOnDestroy(): void {
