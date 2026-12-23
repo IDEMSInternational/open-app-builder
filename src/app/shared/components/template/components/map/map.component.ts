@@ -1,6 +1,7 @@
 import {
   afterNextRender,
   Component,
+  computed,
   effect,
   ElementRef,
   inject,
@@ -25,7 +26,7 @@ import { Tile as TileLayer, Vector as VectorLayer } from "ol/layer";
 import { fromLonLat, getUserProjection, Projection, toLonLat } from "ol/proj";
 import { boundingExtent, isEmpty as isEmptyExtent } from "ol/extent";
 import { DynamicDataService } from "src/app/shared/services/dynamic-data/dynamic-data.service";
-import { toMapPolygon } from "./map-geometry.utils";
+import { polygonArea, toMapPolygon } from "./map-geometry.utils";
 import { ItemDataPipe } from "../../processors/itemPipe";
 
 type MapDrawingMode = "static" | "polygon" | "select";
@@ -44,6 +45,14 @@ const AuthorSchema = defineAuthorParameterSchema((coerce) => ({
   zoom: coerce.number(2),
   /** Closest zoom used when framing the loaded shapes. Set `0` to keep the authored `zoom` */
   max_fit_zoom: coerce.number(18),
+  /**
+   * Column written with the area of each saved polygon, e.g. `superficie_measuree`.
+   * Left empty, no area is stored. The column must already exist in the data list sheet,
+   * holding a number, or it is dropped (schema comes from the sheet's first row)
+   */
+  area_field_name: coerce.string(""),
+  /** Unit of `area_field_name` and of the area shown while drawing */
+  area_unit: coerce.allowedValues(["m2", "ha"], "m2"),
   /** When false, data list geometries are only displayed (no drawing, editing or saving) */
   editable: coerce.boolean(true),
   /**
@@ -92,6 +101,10 @@ export class MapComponent
   public locating = signal(false);
   public satellite = signal(false);
   public readonly mapId = `map-${crypto.randomUUID()}`;
+
+  /** Area of the polygon being drawn or selected, in `area_unit`; null when there is none to show */
+  public area = signal<number | null>(null);
+  public areaUnitLabel = computed(() => (this.params().areaUnit === "ha" ? "ha" : "m\u00b2"));
 
   /** Layer holding view-only geometries, replaced whenever the filtered rows change */
   private readOnlyLayer: VectorLayer | null = null;
@@ -194,8 +207,21 @@ export class MapComponent
       ],
     });
 
-    this.terraDraw.on("select", (id) => this.selectedFeatureId.set(id));
-    this.terraDraw.on("deselect", () => this.selectedFeatureId.set(null));
+    this.terraDraw.on("select", (id) => {
+      this.selectedFeatureId.set(id);
+      this.showArea(id);
+    });
+    this.terraDraw.on("deselect", () => {
+      this.selectedFeatureId.set(null);
+      this.area.set(null);
+    });
+    // `change` fires as each point is added and `finish` when the polygon is closed. Neither passes
+    // the feature itself, so it is read back from the snapshot by id
+    this.terraDraw.on("change", (ids, type) => {
+      if (type === "delete") return this.area.set(null);
+      this.showArea(ids[ids.length - 1]);
+    });
+    this.terraDraw.on("finish", (id) => this.showArea(id));
 
     map.once("rendercomplete", () => {
       this.terraDraw?.start();
@@ -284,6 +310,7 @@ export class MapComponent
         id: String(feature.id),
         [geometryFieldName]: feature.geometry,
         [propertiesFieldName]: feature.properties,
+        ...this.areaValue(feature.geometry),
       }));
       // only consider rows the map loaded; filtered-out rows are not shown and must not be removed
       const existingRows = this.applyFilter(
@@ -421,6 +448,29 @@ export class MapComponent
   }
 
   /**
+   * Show the area of one feature. Anything that is not a polygon is ignored, as TerraDraw also
+   * holds its own midpoint and selection point features
+   */
+  private showArea(id: FeatureId | undefined) {
+    if (id === undefined) return;
+    const feature = this.terraDraw?.getSnapshot().find((f) => f.id === id);
+    if (feature?.geometry?.type !== "Polygon") return;
+    this.area.set(polygonArea(feature.geometry, this.params().areaUnit));
+  }
+
+  /**
+   * The `area_field_name` column for a saved row, or nothing when no column is named or the
+   * geometry cannot be measured. Rounded exactly as the readout shows it, so the stored value
+   * matches what was seen while drawing
+   */
+  private areaValue(geometry: unknown) {
+    const areaFieldName = this.params().areaFieldName;
+    if (!areaFieldName) return {};
+    const area = polygonArea(geometry, this.params().areaUnit);
+    return area === null ? {} : { [areaFieldName]: area };
+  }
+
+  /**
    * Limit data list rows with the author `filter` expression, using the same pipe as data_items.
    * `@item.*` references arrive as `this.item.*` and all other references already evaluated,
    * e.g. `filter: @item.upa_code == @local.upa_code` -> `this.item.upa_code == "502"`
@@ -461,6 +511,8 @@ export class MapComponent
   private setMode(mode: MapDrawingMode) {
     this.mode.set(mode);
     this.selectedFeatureId.set(null);
+    // the readout belongs to the drawing or selection being left behind
+    this.area.set(null);
     this.terraDraw?.setMode(mode);
     // disable map panning while actively drawing so drag gestures draw instead of pan the map
     this.dragPan?.setActive(mode !== "polygon");

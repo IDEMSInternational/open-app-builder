@@ -57,3 +57,17 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.map-container .map-area {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1000;
+  padding: var(--tiny-padding) var(--small-padding);
+  font-size: var(--font-size-text-small);
+  font-weight: var(--font-weight-bold);
+  color: var(--ion-color-primary-contrast);
+  background: var(--button-background-primary, var(--gradient-primary-mid-vertical));
+  border-radius: var(--button-border-radius, var(--ion-border-radius-standard));
+  box-shadow: var(--ion-default-box-shadow);
+}

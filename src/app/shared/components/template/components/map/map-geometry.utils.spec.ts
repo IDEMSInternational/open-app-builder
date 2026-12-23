@@ -1,4 +1,4 @@
-import { toMapPolygon } from "./map-geometry.utils";
+import { polygonArea, toMapPolygon } from "./map-geometry.utils";
 
 describe("map geometry utils", () => {
   const square: [number, number][] = [
@@ -64,5 +64,41 @@ describe("map geometry utils", () => {
         [1, 1],
       ])
     ).toBeNull();
+  });
+});
+
+describe("polygon area", () => {
+  // a box of about 109m x 111m at the latitude of the cef_m plots, i.e. a little over a hectare
+  const plot: [number, number][] = [
+    [-5.33, 12.3],
+    [-5.329, 12.3],
+    [-5.329, 12.301],
+    [-5.33, 12.301],
+    [-5.33, 12.3],
+  ];
+  const polygon = { type: "Polygon", coordinates: [plot] };
+
+  it("measures in whole square metres by default", () => {
+    const area = polygonArea(polygon);
+    expect(area).toBeGreaterThan(12000);
+    expect(area).toBeLessThan(12200);
+    expect(area % 1).toBe(0);
+  });
+
+  it("converts to hectares, to 2 decimal places", () => {
+    const area = polygonArea(polygon, "ha");
+    expect(area).toBeCloseTo(1.21, 1);
+    expect(area).toBe(Math.round(area * 100) / 100);
+  });
+
+  it("measures a recorded trace string, ignoring altitude", () => {
+    const value = JSON.stringify(plot.map(([lon, lat]) => [lon, lat, 380.5]));
+    expect(polygonArea(value, "ha")).toBeCloseTo(1.21, 1);
+  });
+
+  it("returns null for values that are not polygons", () => {
+    expect(polygonArea("not json")).toBeNull();
+    expect(polygonArea(undefined)).toBeNull();
+    expect(polygonArea({ type: "Point", coordinates: [0, 0] })).toBeNull();
   });
 });
