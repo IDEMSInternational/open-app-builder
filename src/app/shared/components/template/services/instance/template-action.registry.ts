@@ -1,6 +1,7 @@
 import { Injectable } from "@angular/core";
 import clone from "clone";
 import { FlowTypes } from "data-models";
+import type { TemplateContainerComponent } from "../../template-container.component";
 
 export type IActionId = FlowTypes.TemplateRowAction["action_id"];
 
@@ -13,6 +14,8 @@ export interface ITemplateActionServiceHandle {
     actions: FlowTypes.TemplateRowAction[],
     _triggeredBy?: FlowTypes.TemplateRow
   ): void;
+  /** Template running the action, if any */
+  readonly container?: TemplateContainerComponent;
 }
 
 export type IActionHandler<ParamsType = any> = (
